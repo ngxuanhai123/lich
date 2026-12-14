@@ -6,7 +6,7 @@ Trang web xem lịch trực tuyến đa thiết bị (điện thoại, máy tín
 - **Tờ lịch hàng ngày (Bloc hiện đại):** Hiển thị đầy đủ ngày Dương lịch, Âm lịch (làm nổi bật Mùng 1 & Rằm), bậc lễ phụng vụ, bài đọc Tin Mừng, các ngày lễ & kỷ niệm Dòng Capuchin Việt Nam (`✦`), lật tờ mượt mà bằng thao tác vuốt ngang trên điện thoại hoặc phím `←` / `→`.
 - **Giao diện tự động thay đổi mỗi ngày (8 chủ đề):** Tự động xoay vòng và khớp theo các ngày lễ lớn với 8 chủ đề minh họa riêng kèm 64 câu suy niệm chọn lọc:
   1. **Áo Dòng Capuchin** (*Đơn sơ • Khiêm nhường • Tình Huynh Đệ*)
-  2. **Linh Đạo Phanxicô Assisi** (*Nghèo khó Tin Mừng • Bình An & Sự Thiện*)
+  2. **Linh Đạo Phanxicô Assisi** (*Nghèo khó Tin Mừng • Bình An và Thiện Hảo*)
   3. **Laudato Si' — Ngôi Nhà Chung** (*Chăm sóc Công Trình Tạo Dựng*)
   4. **Bài Ca Tạo Vật** (*Anh Mặt Trời & Chị Mặt Trăng*)
   5. **San Damiano & 500 Năm Cải Cách Capuchino (1528–2028)** (*Mentem illuminare et cor inflammare*)
