@@ -2500,6 +2500,15 @@ dialog.app-dialog::backdrop {
   text-align: center;
 }
 
+.hihi-laterano-link {
+  color: var(--theme-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+.hihi-laterano-link:hover {
+  text-decoration: underline;
+}
+
 .hihi-heart-icon {
   display: inline-flex;
   align-items: center;
