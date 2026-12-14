@@ -367,6 +367,14 @@ function preloadAdjacentThemeImages(dayIndex) {
    5. URL Hash State Sync
    ============================================================================ */
 
+function getMappedToday2027Iso() {
+  const { month, day } = state.vnToday;
+  const maxDay = month === 2 ? 28 : [4, 6, 9, 11].includes(month) ? 30 : 31;
+  const clampedDay = Math.min(day, maxDay);
+  const iso = toIso(2027, month, clampedDay);
+  return state.byIso.has(iso) ? iso : '2027-01-01';
+}
+
 function parseInitialLocation() {
   const params = new URLSearchParams(window.location.search);
   const hashDate = window.location.hash.replace('#', '').trim();
@@ -383,26 +391,27 @@ function parseInitialLocation() {
     return;
   }
 
-  // Default intelligently: if currently in 2027 in Vietnam timezone, open exact today!
-  // Otherwise open Jan 1, 2027 cleanly (with 1-tap button to jump to matching month/day in 2027).
-  const { year, month, day } = state.vnToday;
-  if (year === 2027) {
-    const todayIso = toIso(2027, month, day);
-    if (state.byIso.has(todayIso)) {
-      state.selectedIso = todayIso;
-      state.selectedMonth = month;
-      return;
-    }
-  }
-  state.selectedIso = '2027-01-01';
-  state.selectedMonth = 1;
+  // Always auto-detect today's date in Vietnam timezone (Asia/Ho_Chi_Minh)
+  const todayMappedIso = getMappedToday2027Iso();
+  state.selectedIso = todayMappedIso;
+  state.selectedMonth = state.byIso.get(todayMappedIso)?.month || 1;
 }
 
 function syncUrlState() {
   try {
     const url = new URL(window.location.href);
-    url.searchParams.set('date', state.selectedIso);
-    url.searchParams.set('view', state.view);
+    const todayMappedIso = getMappedToday2027Iso();
+    // Keep URL clean on default today view so reloads/bookmarks always auto-detect the new today
+    if (state.selectedIso === todayMappedIso) {
+      url.searchParams.delete('date');
+    } else {
+      url.searchParams.set('date', state.selectedIso);
+    }
+    if (state.view === 'daily') {
+      url.searchParams.delete('view');
+    } else {
+      url.searchParams.set('view', state.view);
+    }
     url.hash = '';
     window.history.replaceState(null, '', url.toString());
   } catch {}
@@ -451,14 +460,15 @@ function stepDay(delta) {
 }
 
 function jumpToTodayOrSameDay() {
+  state.vnToday = getVietnamTodayParts();
+  const targetIso = getMappedToday2027Iso();
   const { year, month, day } = state.vnToday;
-  const sameDayIso = toIso(2027, month, Math.min(day, month === 2 ? 28 : 31));
-  const targetIso = year === 2027 && state.byIso.has(sameDayIso)
-    ? sameDayIso
-    : (state.selectedIso === '2027-01-01' && state.byIso.has(sameDayIso) ? sameDayIso : '2027-01-01');
   selectDayByIso(targetIso, { switchToDaily: true, direction: 'auto' });
-  if (year !== 2027 && targetIso === sameDayIso) {
-    showToast(`Đang xem ngày ${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')} trên Lịch 2027`);
+  const ddmm = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
+  if (year !== 2027) {
+    showToast(`Hôm nay ${ddmm}/${year} • Đang mở ngày ${ddmm} trên Lịch 2027`);
+  } else {
+    showToast(`Đang xem hôm nay (${ddmm}/2027)`);
   }
 }
 
@@ -505,11 +515,10 @@ function renderDailyView() {
   const isLastDay = idx >= state.days.length - 1;
 
   const { year: realY, month: realM, day: realD } = state.vnToday;
-  const todayLabel = realY === 2027
-    ? 'Hôm nay'
-    : (state.selectedIso === '2027-01-01'
-        ? `Ngày ${String(realD).padStart(2, '0')}/${String(realM).padStart(2, '0')}/2027`
-        : 'Đầu năm 2027');
+  const todayMappedIso = getMappedToday2027Iso();
+  const isViewingToday = d.iso === todayMappedIso;
+  const realDdMm = `${String(realD).padStart(2, '0')}/${String(realM).padStart(2, '0')}`;
+  const todayLabel = `Hôm nay (${realDdMm})`;
 
   // Liturgical card styling & badge
   let litCardCls = 'info-card';
@@ -672,8 +681,16 @@ function renderDailyView() {
               <div class="solar-block">
                 <div class="solar-number">${String(d.day).padStart(2, '0')}</div>
                 <div class="solar-meta">
-                  <div class="solar-dow">${esc(d.dow)}</div>
+                  <div class="solar-dow-row">
+                    <span class="solar-dow">${esc(d.dow)}</span>
+                    ${isViewingToday ? '<span class="today-pill-badge">Hôm nay</span>' : ''}
+                  </div>
                   <div class="solar-full">Ngày ${d.day} tháng ${d.month} năm 2027</div>
+                  ${
+                    isViewingToday && realY !== 2027
+                      ? `<div class="today-year-note">Hôm nay thực tế: ${realDdMm}/${realY} (hiển thị theo ngày ${realDdMm} Lịch 2027)</div>`
+                      : ''
+                  }
                 </div>
               </div>
 
@@ -1260,6 +1277,8 @@ function renderMonthlyView() {
 
   let bodyHtml = '';
 
+  const todayMappedIso = getMappedToday2027Iso();
+
   if (state.monthlyMode === 'grid') {
     const leadingBlanks = DOW_INDEX_MON_FIRST[monthDays[0].dow] ?? 0;
     const cells = [];
@@ -1292,7 +1311,7 @@ function renderMonthlyView() {
       cells.push(`
         <button type="button" class="${cls}" data-grid-iso="${d.iso}" aria-label="${esc(d.dow)} ngày ${d.day} tháng ${d.month}, âm lịch ${esc(d.lunar)}${d.feast ? ', ' + esc(d.feast) : ''}">
           <div class="cell-top">
-            <span class="cell-solar">${String(d.day).padStart(2, '0')}</span>
+            <span class="cell-solar">${String(d.day).padStart(2, '0')}${d.iso === todayMappedIso ? '<span class="cell-today-dot" title="Hôm nay"></span>' : ''}</span>
             <span class="cell-lunar ${f.isLunarHL ? 'is-lunar-hl' : ''}">${esc(d.lunar)}</span>
           </div>
           <div class="cell-details">
@@ -1838,6 +1857,34 @@ function wireGlobalEvents() {
   });
 }
 
+function checkTodayRollover() {
+  if (!state.days.length) return;
+  const prevMapped = getMappedToday2027Iso();
+  const prevRealIso = getVnTodayIso();
+  const fresh = getVietnamTodayParts();
+  const freshRealIso = toIso(fresh.year, fresh.month, fresh.day);
+  if (freshRealIso === prevRealIso) return;
+
+  const wasOnToday = state.selectedIso === prevMapped;
+  state.vnToday = fresh;
+  const newMapped = getMappedToday2027Iso();
+  if (wasOnToday) {
+    state.selectedIso = newMapped;
+    state.selectedMonth = state.byIso.get(newMapped)?.month || 1;
+  }
+  // Silently check if new Lời Chúa was synced for the new day
+  fetch(`./data/loichua/latest.json?t=${Date.now()}`, { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((m) => {
+      if (m) {
+        hydrateLoiChuaManifest(m);
+        state.loichuaIso = getPreferredLoiChuaIso();
+      }
+      render();
+    })
+    .catch(() => render());
+}
+
 async function init() {
   loadSavedPreferences();
   wireGlobalEvents();
@@ -1866,6 +1913,12 @@ async function init() {
   buildSearchIndex();
   parseInitialLocation();
   render();
+
+  // Auto-update automatically when date rolls past midnight or tab returns to focus
+  setInterval(checkTodayRollover, 60_000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkTodayRollover();
+  });
 }
 
 init();

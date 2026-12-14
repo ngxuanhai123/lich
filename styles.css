@@ -311,13 +311,14 @@ a {
 .nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   border: none;
   background: transparent;
-  padding: 8px 15px;
+  padding: 7px 12px;
   border-radius: 999px;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--ink-secondary);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -347,14 +348,15 @@ a {
 .icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
-  padding: 8px 12px;
-  min-height: 40px;
+  padding: 7px 11px;
+  min-height: 38px;
   border-radius: 999px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--ink-primary);
   transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
 }
@@ -393,6 +395,12 @@ a {
 
 @media (min-width: 820px) {
   .primary-nav { display: inline-flex; }
+}
+
+@media (max-width: 1120px) {
+  .brand-sub { display: none; }
+  .icon-btn .btn-label { display: none; }
+  .theme-trigger .btn-label { display: inline; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ==========================================================================
@@ -2914,4 +2922,41 @@ dialog.app-dialog::backdrop {
   border-top: 1px dashed var(--border-strong);
   font-size: 0.82rem;
   color: var(--ink-muted);
+}
+
+/* Today Indicator Badges */
+.solar-dow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.today-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--theme-accent);
+  color: light-dark(#fff, #14100d);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.today-year-note {
+  font-size: 0.76rem;
+  color: var(--theme-accent);
+  font-weight: 600;
+}
+
+.cell-today-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--theme-accent);
+  margin-left: 4px;
+  vertical-align: middle;
 }
