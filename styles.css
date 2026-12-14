@@ -403,7 +403,7 @@ a {
   width: 100%;
   max-width: 1260px;
   margin: 0 auto;
-  padding: clamp(14px, 2.2vw, 28px) clamp(12px, 2.5vw, 28px) calc(var(--mobile-nav-h) + 24px);
+  padding: clamp(14px, 2.2vw, 28px) clamp(12px, 2.5vw, 28px) 24px;
 }
 
 @media (min-width: 820px) {
@@ -2438,27 +2438,89 @@ dialog.app-dialog::backdrop {
   text-overflow: ellipsis;
 }
 
+.rosa-link-btn {
+  text-decoration: none;
+}
+
 /* ==========================================================================
    Footer & Mobile Bottom Tab Bar
    ========================================================================== */
 .app-footer {
-  display: none;
+  display: block;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface);
+  padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 10px);
 }
 
 @media (min-width: 820px) {
-  .app-footer { display: block; }
+  .app-footer {
+    padding-bottom: 18px;
+  }
 }
 
 .footer-inner {
   max-width: 1260px;
   margin: 0 auto;
-  padding: 16px 28px;
+  padding: 16px clamp(14px, 3vw, 28px) 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
+}
+
+.hihi-site-footer-wrap {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 0 clamp(14px, 3vw, 28px) 12px;
+}
+
+.hihi-site-footer {
+  width: 100%;
+  padding: 13px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  text-align: center;
+}
+
+.hihi-heart-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: #f43f5e;
+  vertical-align: middle;
+  transform-origin: center;
+}
+
+.hihi-heart-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hihi-heart-icon {
+    animation: hihiHeartPulse 1.35s ease-in-out infinite;
+    will-change: transform;
+  }
+}
+
+@keyframes hihiHeartPulse {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.3); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.22); }
+  70% { transform: scale(1); }
 }
 
 .footer-brand {

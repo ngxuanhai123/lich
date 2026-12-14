@@ -710,6 +710,10 @@ function renderDailyView() {
                 <span aria-hidden="true">⇄</span> Vuốt ngang hoặc phím ← → để lật tờ lịch
               </span>
               <div class="sheet-btn-row">
+                <a class="btn-ghost" href="https://ngxuanhai123.github.io/rosa/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-dasharray="1.5 2.7" stroke-linecap="round"/><path d="M12 14.5v6.5M9.5 18.2h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                  <span>Lần Hạt</span>
+                </a>
                 <button type="button" class="btn-ghost" id="shareDayBtn">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m8.6 10.7 6.8-4.4M8.6 13.3l6.8 4.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
                   <span>Chia sẻ</span>
@@ -1178,6 +1182,7 @@ async function renderLoiChuaView() {
                 ? `<button type="button" class="btn-hero-light" id="jumpCalFromLcBtn">📅 Xem tờ lịch ${formatIsoVi(doc.dateIso)}</button>`
                 : ''
             }
+            <a class="btn-hero-light" href="https://ngxuanhai123.github.io/rosa/" target="_blank" rel="noopener noreferrer">📿 Lần Hạt Mân Côi ↗</a>
             <a class="btn-hero-light" href="${esc(doc.sourceUrl || 'https://loichuahomnay.vn/')}" target="_blank" rel="noopener noreferrer">Nguồn loichuahomnay.vn ↗</a>
           </div>
         </header>
