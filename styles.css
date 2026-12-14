@@ -2561,3 +2561,295 @@ dialog.app-dialog::backdrop {
 @media (min-width: 820px) {
   .toast { bottom: 26px; }
 }
+
+/* ==========================================================================
+   LỜI CHÚA HÔM NAY (loichuahomnay.vn Auto-Sync Reader & Inline Daily Card)
+   ========================================================================== */
+.gospel-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-read-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--theme-accent) 36%, transparent);
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent);
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.btn-read-word:hover {
+  background: var(--theme-accent);
+  color: light-dark(#fff, #14100d);
+}
+
+/* Inline Lời Chúa Card on Daily View */
+.loichua-inline-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--theme-gold);
+  border-radius: var(--radius-xl);
+  padding: clamp(16px, 2.5vw, 26px);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.loichua-inline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.loichua-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.loichua-inline-title {
+  margin: 6px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.12rem, 1rem + 0.55vw, 1.45rem);
+  line-height: 1.32;
+  color: var(--ink-primary);
+}
+
+.loichua-lead-quote {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 3.5px solid var(--lit-red);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--lit-red-bg);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--lit-red);
+  line-height: 1.55;
+}
+
+/* Full Lời Chúa Reader View */
+.loichua-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.loichua-hero-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.loichua-hero-top {
+  background: linear-gradient(135deg, var(--theme-accent) 0%, var(--theme-accent-deep) 100%);
+  color: light-dark(#fff, #16100b);
+  padding: clamp(20px, 3.2vw, 32px) clamp(18px, 3vw, 32px);
+  border-bottom: 3px solid var(--theme-gold);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.loichua-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.loichua-kicker {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  opacity: 0.92;
+}
+
+.loichua-hero-top h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.32rem, 1.12rem + 1vw, 1.95rem);
+  line-height: 1.28;
+}
+
+.loichua-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn-hero-light {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  background: rgb(255 255 255 / 0.14);
+  color: light-dark(#fff, #14100d);
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(6px);
+}
+.btn-hero-light:hover {
+  background: rgb(255 255 255 / 0.26);
+}
+
+.loichua-date-bar {
+  padding: 14px clamp(16px, 2.5vw, 28px);
+  background: var(--bg-surface-2);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.loichua-date-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.loichua-tabs {
+  padding: 12px clamp(16px, 2.5vw, 28px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.loichua-content-area {
+  padding: clamp(18px, 3vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 82ch;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.scripture-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: clamp(16px, 2.4vw, 24px);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+}
+
+.scripture-section.is-gospel {
+  background: var(--lit-red-bg);
+  border-color: var(--lit-red-border);
+  border-left: 4px solid var(--lit-red);
+}
+
+.scripture-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.06rem, 0.98rem + 0.4vw, 1.28rem);
+  font-weight: 800;
+  color: var(--theme-accent);
+}
+.scripture-section.is-gospel .scripture-heading {
+  color: var(--lit-red);
+}
+
+.scripture-p {
+  margin: 0;
+  font-size: 0.99rem;
+  line-height: 1.78;
+  color: var(--ink-primary);
+}
+
+.scripture-p.is-response {
+  font-weight: 700;
+  color: var(--theme-accent);
+}
+
+.scripture-p.is-acclamation {
+  font-style: italic;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+/* Native <details> Accordion for Reflections (Suy Niệm) */
+.reflection-details {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-2);
+  overflow: hidden;
+}
+
+.reflection-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-serif);
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--theme-accent);
+  background: color-mix(in srgb, var(--theme-accent) 7%, var(--bg-surface-2));
+}
+.reflection-summary::-webkit-details-marker { display: none; }
+.reflection-summary::after {
+  content: '▾';
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  transition: transform 0.2s ease;
+}
+.reflection-details[open] .reflection-summary::after {
+  transform: rotate(180deg);
+}
+
+.reflection-body {
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.loichua-attribution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}

@@ -14,6 +14,7 @@ Trang web xem lịch trực tuyến đa thiết bị (điện thoại, máy tín
   7. **Tình Huynh Đệ & Niềm Vui Đơn Sơ** (*Fratelli Tutti*)
   8. **Vườn Kinh Nguyện & Lắng Đọng** (*Chiêm niệm Phụng vụ*)
 - **Xem lịch hàng tháng:** Chuyển linh hoạt giữa **Lưới lịch 7 ngày (T2–CN)** và **Bảng in Canva** đầy đủ nội dung từng ngày, có lọc nhanh theo Chúa Nhật / Lễ trọng / Lễ Dòng Capuchin.
+- **Tự động đồng bộ Lời Chúa hằng ngày từ [loichuahomnay.vn](https://loichuahomnay.vn/):** Tích hợp sẵn đầy đủ **Bài Đọc I, Đáp Ca, Bài Đọc II, Tin Mừng và các bài Suy Niệm** sạch quảng cáo ngay trong Tờ lịch ngày và tab **Lời Chúa**; GitHub Actions tự động cập nhật mỗi ngày lúc 00:10 & 06:15 (giờ Việt Nam) kèm nút làm mới trực tiếp.
 - **Tra cứu nhanh không cần dấu tiếng Việt:** Tìm theo tên Thánh, lễ phụng vụ, Tin Mừng, ngày âm/dương hoặc kỷ niệm Dòng.
 - **Thông tin Dòng & 5 vị Thánh tiêu biểu:** Đồng bộ đầy đủ nội dung giới thiệu Dòng, 5 vị Thánh, cột mốc 500 Năm Cải Cách và liên hệ cộng đoàn.
 - **Tùy biến tiện ích:** Hỗ trợ chế độ Sáng / Tối / Theo máy, 3 mức cỡ chữ đọc lịch, chia sẻ nhanh tờ lịch ngày và thêm vào màn hình chính điện thoại (PWA).
