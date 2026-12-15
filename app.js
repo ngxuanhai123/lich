@@ -5,7 +5,7 @@ import {
   getAutoThemeForDay,
   getQuoteForDay,
 } from './data/content.js';
-import { CAPUCHIN_SAINTS, FEATURED_SAINTS, SAINTS_BY_ISO } from './data/saints.js';
+import { CAPUCHIN_SAINTS, CALENDAR_SAINTS, FEATURED_SAINTS, SAINTS_BY_ISO } from './data/saints.js';
 import {
   extractDailyLinksFromHome,
   parseDailyArticleHtml,
@@ -1778,7 +1778,7 @@ function renderAboutView() {
 }
 
 /* ============================================================================
-   9B. Capuchin Saints Gallery (59 Saints & Blesseds with Portraits)
+   9B. Capuchin Saints Gallery (In-Calendar First + Complete Capuchin Roster)
    ============================================================================ */
 
 const SAINT_BRANCH_LABEL = {
@@ -1788,13 +1788,17 @@ const SAINT_BRANCH_LABEL = {
 
 function getSaintRankCls(rank) {
   if (rank === 'Lễ trọng') return 'is-solemn';
-  if (rank === 'Lễ kính') return 'is-kinh';
+  if (rank === 'Lễ kính' || rank.startsWith('Lễ kính')) return 'is-kinh';
   if (rank === 'Lễ nhớ buộc') return 'is-oblig';
   return 'is-mem';
 }
 
 function getSaintById(id) {
   return CAPUCHIN_SAINTS.find((s) => s.id === id);
+}
+
+function getSaintLeadParagraph(bio) {
+  return (bio || '').split(/\n\n+/)[0] || '';
 }
 
 function buildSaintPortraitImg(s, cls, { lazy = true, width = 400, height = 500 } = {}) {
@@ -1813,9 +1817,10 @@ function buildFeaturedSaintCardHtml(s, vertical) {
           <span class="saint-years">${esc(s.years)}</span>
         </div>
         <div class="saint-role">${esc(s.role)}</div>
-        <p class="saint-bio">${esc(s.bio)}</p>
+        <p class="saint-bio">${esc(getSaintLeadParagraph(s.bio))}</p>
         <div class="saint-card-actions">
           <button type="button" class="saint-jump-btn" data-jump-saint="${s.feastIso}">✦ Lễ ${esc(s.feastDate)} • ${esc(s.liturgicalRank)} →</button>
+          <button type="button" class="saint-detail-link" data-open-saint="${s.id}">Đọc tiểu sử đầy đủ ↗</button>
         </div>
       </div>
     </article>
@@ -1823,13 +1828,27 @@ function buildFeaturedSaintCardHtml(s, vertical) {
 }
 
 function buildSaintDirCardHtml(s) {
+  const ribbonHtml = s.featured
+    ? '<span class="saint-featured-ribbon">✦ Thánh tiêu biểu</span>'
+    : !s.inCalendar
+      ? '<span class="saint-extra-ribbon">✦ Ngoài Lịch • OFMCap</span>'
+      : '';
+  const actionsHtml = s.inCalendar
+    ? `
+        <button type="button" class="saint-jump-btn" data-jump-saint="${s.feastIso}">📅 Ngày ${esc(s.feastDate)} →</button>
+        <button type="button" class="saint-detail-link" data-open-saint="${s.id}">Tiểu sử chi tiết ↗</button>
+      `
+    : `
+        <button type="button" class="saint-jump-btn" data-open-saint="${s.id}">📖 Tiểu sử chi tiết ↗</button>
+        <button type="button" class="saint-detail-link" data-jump-saint="${s.feastIso}" title="Xem ngày ${esc(s.feastDate)} trên Lịch 2027">📅 ${esc(s.feastDate)}</button>
+      `;
   return `
     <article class="saint-card saint-dir-card" data-saint-card="${s.id}">
       <button type="button" class="saint-card-media" data-open-saint="${s.id}" aria-label="Xem tiểu sử ${esc(s.name)}">
         ${buildSaintPortraitImg(s, '', { width: 500, height: 400 })}
         <span class="saint-feast-pill">${esc(s.feastDate)}</span>
         <span class="saint-rank-pill ${getSaintRankCls(s.liturgicalRank)}">${esc(s.liturgicalRank)}</span>
-        ${s.featured ? '<span class="saint-featured-ribbon">✦ Thánh tiêu biểu</span>' : ''}
+        ${ribbonHtml}
       </button>
       <div class="saint-card-content">
         <div class="saint-top">
@@ -1837,10 +1856,9 @@ function buildSaintDirCardHtml(s) {
           <span class="saint-years">${esc(s.years)}</span>
         </div>
         <div class="saint-role">${esc(s.role)}</div>
-        <p class="saint-bio saint-bio-clamp">${esc(s.bio)}</p>
+        <p class="saint-bio saint-bio-clamp">${esc(getSaintLeadParagraph(s.bio))}</p>
         <div class="saint-card-actions">
-          <button type="button" class="saint-jump-btn" data-jump-saint="${s.feastIso}">📅 Ngày ${esc(s.feastDate)} →</button>
-          <button type="button" class="saint-detail-link" data-open-saint="${s.id}">Xem tiểu sử ↗</button>
+          ${actionsHtml}
         </div>
       </div>
     </article>
@@ -1850,13 +1868,15 @@ function buildSaintDirCardHtml(s) {
 function getFilteredSaints() {
   const q = normalizeVi(state.saintsQuery);
   return CAPUCHIN_SAINTS.filter((s) => {
+    if (state.saintsFilter === 'calendar' && !s.inCalendar) return false;
+    if (state.saintsFilter === 'extra' && s.inCalendar) return false;
     if (state.saintsFilter === 'ofmcap' && s.branch !== 'ofmcap') return false;
     if (state.saintsFilter === 'franciscan' && s.branch !== 'franciscan') return false;
     if (state.saintsFilter === 'saint' && s.titleRank !== 'Thánh') return false;
     if (state.saintsFilter === 'blessed' && s.titleRank !== 'Chân phước') return false;
     if (state.saintsMonth && s.month !== state.saintsMonth) return false;
     if (q) {
-      const hay = normalizeVi(`${s.name} ${s.role} ${s.feastDate} ${s.years} ${s.bio} ${s.titleRank} ${s.liturgicalRank}`);
+      const hay = normalizeVi(`${s.name} ${s.role} ${s.feastDate} ${s.years} ${s.bio} ${s.titleRank} ${s.liturgicalRank} ${s.inCalendar ? 'trong lich' : 'ngoai lich'}`);
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -1868,12 +1888,37 @@ function buildSaintsGridInnerHtml() {
   if (!list.length) {
     return '<p class="muted" style="grid-column:1/-1;text-align:center;padding:24px">Không tìm thấy vị Thánh phù hợp.</p>';
   }
+  const calList = list.filter((s) => s.inCalendar);
+  const extraList = list.filter((s) => !s.inCalendar);
+
+  if (calList.length && extraList.length) {
+    return `
+      <div class="saints-group-divider is-calendar">
+        <div>
+          <h4>📅 Có trong Lịch Capuchin Việt Nam 2027</h4>
+          <p>Ưu tiên xếp trước theo thứ tự lễ phụng vụ từ Tháng 1 đến Tháng 12</p>
+        </div>
+        <span class="saints-group-count">${calList.length} vị</span>
+      </div>
+      ${calList.map(buildSaintDirCardHtml).join('')}
+      <div class="saints-group-divider">
+        <div>
+          <h4>✦ Các vị Thánh &amp; Chân phước Dòng Capuchin ngoài Lịch</h4>
+          <p>Bổ sung đầy đủ theo Danh mục chính thức Tổng quyền Dòng Capuchin (ofmcap.org)</p>
+        </div>
+        <span class="saints-group-count">${extraList.length} vị</span>
+      </div>
+      ${extraList.map(buildSaintDirCardHtml).join('')}
+    `;
+  }
   return list.map(buildSaintDirCardHtml).join('');
 }
 
 function buildSaintsSectionHtml() {
   const [f1, f2, ...fRest] = FEATURED_SAINTS;
   const monthsWithSaints = new Set(CAPUCHIN_SAINTS.map((s) => s.month));
+  const calCount = CALENDAR_SAINTS.length;
+  const extraCount = CAPUCHIN_SAINTS.length - calCount;
   const saintCount = CAPUCHIN_SAINTS.filter((s) => s.titleRank === 'Thánh').length;
   const blessedCount = CAPUCHIN_SAINTS.length - saintCount;
   const ofmcapCount = CAPUCHIN_SAINTS.filter((s) => s.branch === 'ofmcap').length;
@@ -1881,7 +1926,9 @@ function buildSaintsSectionHtml() {
 
   const filterChips = [
     { id: 'all', label: `Tất cả (${CAPUCHIN_SAINTS.length})` },
-    { id: 'ofmcap', label: `✦ Dòng Capuchin • OFMCap (${ofmcapCount})` },
+    { id: 'calendar', label: `📅 Trong Lịch 2027 (${calCount})` },
+    { id: 'extra', label: `✦ Ngoài Lịch • Capuchin (${extraCount})` },
+    { id: 'ofmcap', label: `OFMCap (${ofmcapCount})` },
     { id: 'franciscan', label: `Gia đình Phan Sinh (${franciscanCount})` },
     { id: 'saint', label: `Các Thánh (${saintCount})` },
     { id: 'blessed', label: `Các Chân phước (${blessedCount})` },
@@ -1907,7 +1954,7 @@ function buildSaintsSectionHtml() {
           <h2>Các vị Thánh tiêu biểu của Dòng</h2>
           <p class="saints-intro">${esc(ORDER_INFO.saintsIntro)}</p>
         </div>
-        <span class="saints-count-pill">✦ ${CAPUCHIN_SAINTS.length} vị • ${saintCount} Thánh • ${blessedCount} Chân phước</span>
+        <span class="saints-count-pill">✦ ${CAPUCHIN_SAINTS.length} vị • ${calCount} trong lịch • ${extraCount} ngoài lịch</span>
       </div>
 
       <div class="featured-saints-wrap">
@@ -1924,15 +1971,15 @@ function buildSaintsSectionHtml() {
       </div>
 
       <div class="saints-subhead">
-        <h3>📿 Các Thánh & Chân phước trong Lịch Capuchin</h3>
-        <span class="saints-subhead-note" id="saintsResultCount">${getFilteredSaints().length} vị</span>
+        <h3>📿 Trọn bộ Các Thánh &amp; Chân phước Capuchin</h3>
+        <span class="saints-subhead-note" id="saintsResultCount">${getFilteredSaints().length} vị (${saintCount} Thánh • ${blessedCount} Chân phước)</span>
       </div>
 
       <div class="saints-toolbar">
         <div class="saints-search-row">
           <label class="saints-search-box">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16.2 16.2 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <input type="search" id="saintsSearchInput" placeholder="Tìm tên Thánh, ngày lễ, tu huynh, tử đạo..." value="${esc(state.saintsQuery)}" autocomplete="off" aria-label="Tìm vị Thánh">
+            <input type="search" id="saintsSearchInput" placeholder="Tìm tên Thánh, ngày lễ, tu huynh, nữ tu Clara, tử đạo..." value="${esc(state.saintsQuery)}" autocomplete="off" aria-label="Tìm vị Thánh">
           </label>
         </div>
         <div class="filter-chips" role="group" aria-label="Lọc nhóm Thánh">
@@ -2056,15 +2103,23 @@ function openSaintDialog(id) {
       <div class="saint-modal-meta-bar">
         <div class="saint-modal-badges">
           <span class="rank-badge badge-cap">${esc(s.titleRank)}</span>
-          <span class="rank-badge ${s.liturgicalRank === 'Lễ trọng' ? 'badge-red' : s.liturgicalRank === 'Lễ kính' ? 'badge-kinh' : s.liturgicalRank === 'Lễ nhớ buộc' ? 'badge-blue' : ''}">${esc(s.liturgicalRank)}</span>
+          <span class="rank-badge ${s.liturgicalRank === 'Lễ trọng' ? 'badge-red' : s.liturgicalRank.startsWith('Lễ kính') ? 'badge-kinh' : s.liturgicalRank === 'Lễ nhớ buộc' ? 'badge-blue' : ''}">${esc(s.liturgicalRank)}</span>
           <span class="rank-badge">${esc(SAINT_BRANCH_LABEL[s.branch] || '')}</span>
+          <span class="rank-badge">${s.inCalendar ? '📅 Có trong Lịch 2027' : '✦ Capuchin ngoài Lịch'}</span>
         </div>
         <div class="saint-modal-dates">
           <span class="saint-years" style="font-size:0.92rem">🕊️ ${esc(s.years)}</span>
-          <span class="saint-role" style="font-size:0.9rem">📅 Ngày lễ: ${esc(s.feastDate)}</span>
+          <span class="saint-role" style="font-size:0.9rem">📅 ${s.inCalendar ? 'Ngày lễ' : 'Ngày nhớ'}: ${esc(s.feastDate)}</span>
         </div>
       </div>
-      <p class="saint-modal-bio">${esc(s.bio)}</p>
+      <div class="saint-modal-bio">
+        ${s.bio
+          .split(/\n\n+/)
+          .map((p) => p.trim())
+          .filter(Boolean)
+          .map((p) => `<p>${esc(p)}</p>`)
+          .join('')}
+      </div>
       <div class="saint-modal-actions">
         <div class="saint-modal-nav">
           <button type="button" class="btn-nav-day" data-saint-step="${prevSaint.id}" title="${esc(prevSaint.name)}">← Vị trước</button>

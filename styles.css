@@ -2158,11 +2158,51 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
   cursor: not-allowed;
 }
 
-/* Full 59 Saints Portrait Card Grid */
+/* Full Saints & Blesseds Portrait Card Grid */
 .saints-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
   gap: 16px;
+}
+
+.saints-group-divider {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-top: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--theme-accent) 9%, var(--bg-surface-2));
+  border: 1px solid color-mix(in srgb, var(--theme-gold) 42%, var(--border-subtle));
+  border-left: 4px solid var(--theme-accent);
+}
+.saints-group-divider.is-calendar {
+  margin-top: 0;
+}
+.saints-group-divider h4 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--theme-accent);
+}
+.saints-group-divider p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+.saints-group-count {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--theme-accent);
+  white-space: nowrap;
 }
 
 .saint-card {
@@ -2256,6 +2296,20 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
   font-size: 0.68rem;
   font-weight: 800;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+
+.saint-extra-ribbon {
+  position: absolute;
+  bottom: 8px;
+  left: 9px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(28 24 21 / 0.78);
+  backdrop-filter: blur(5px);
+  color: #f3e4cf;
+  font-size: 0.67rem;
+  font-weight: 700;
+  border: 1px solid rgb(255 218 152 / 0.3);
 }
 
 .saint-card-content {
@@ -2435,9 +2489,10 @@ dialog.app-dialog.saint-dialog {
 }
 
 .saint-modal-stage {
+  flex-shrink: 0;
   width: 100%;
-  min-height: clamp(240px, 42dvh, 380px);
-  padding: clamp(10px, 2vw, 18px);
+  min-height: clamp(240px, 40dvh, 360px);
+  padding: clamp(12px, 2vw, 20px);
   border-radius: var(--radius-lg);
   background:
     radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--theme-gold) 18%, var(--bg-surface-2)) 0%, color-mix(in srgb, var(--theme-accent) 12%, var(--bg-surface-2)) 100%);
@@ -2450,16 +2505,17 @@ dialog.app-dialog.saint-dialog {
 
 .saint-modal-portrait {
   display: block;
-  width: 100%;
+  width: auto;
   max-width: 100%;
   height: auto;
-  max-height: min(56dvh, 480px);
+  max-height: min(50dvh, 440px);
   object-fit: contain;
   border-radius: 10px;
   filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.24));
 }
 
 .saint-modal-meta-bar {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2485,12 +2541,19 @@ dialog.app-dialog.saint-dialog {
 .saint-modal-bio {
   margin: 0;
   font-size: 0.96rem;
-  line-height: 1.68;
+  line-height: 1.72;
   color: var(--ink-primary);
-  padding: 14px 16px;
+  padding: 16px 18px;
   border-radius: var(--radius-md);
   background: var(--bg-surface-2);
   border-left: 3.5px solid var(--theme-gold);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.saint-modal-bio p {
+  margin: 0;
 }
 
 .saint-modal-actions {
