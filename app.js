@@ -239,13 +239,14 @@ function getQuarterNum(month) {
 const state = {
   days: [],
   byIso: new Map(),
+  availableMonths: [],
   searchIndex: [],
   view: 'daily',            // 'daily' | 'loichua' | 'monthly' | 'about'
   monthlyMode: 'grid',      // 'grid' | 'list'
   monthlyFilter: 'all',     // 'all' | 'major' | 'capuchin'
-  selectedIso: '2027-01-01',
-  selectedMonth: 1,
-  vnToday: { year: 2027, month: 1, day: 1 },
+  selectedIso: '2026-12-15',
+  selectedYearMonth: '2026-12',
+  vnToday: { year: 2026, month: 12, day: 15 },
   autoTheme: true,
   pinnedThemeId: null,
   searchQuery: '',
@@ -369,12 +370,25 @@ function preloadAdjacentThemeImages(dayIndex) {
    5. URL Hash State Sync
    ============================================================================ */
 
-function getMappedToday2027Iso() {
-  const { month, day } = state.vnToday;
+function getMinIso() {
+  return state.days[0]?.iso || '2026-12-01';
+}
+
+function getMaxIso() {
+  return state.days[state.days.length - 1]?.iso || '2027-12-31';
+}
+
+function getMappedTodayIso() {
+  const { year, month, day } = state.vnToday;
+  // 1. Exact real-world date match (works seamlessly for Dec 2026 and all 12 months of 2027!)
+  const exactIso = toIso(year, month, day);
+  if (state.byIso.has(exactIso)) return exactIso;
+
+  // 2. Fallback when real-world date is outside the Dec 2026 – Dec 2027 range
   const maxDay = month === 2 ? 28 : [4, 6, 9, 11].includes(month) ? 30 : 31;
   const clampedDay = Math.min(day, maxDay);
-  const iso = toIso(2027, month, clampedDay);
-  return state.byIso.has(iso) ? iso : '2027-01-01';
+  const iso2027 = toIso(2027, month, clampedDay);
+  return state.byIso.has(iso2027) ? iso2027 : getMinIso();
 }
 
 function parseInitialLocation() {
@@ -389,22 +403,22 @@ function parseInitialLocation() {
 
   if (requestedDate && state.byIso.has(requestedDate)) {
     state.selectedIso = requestedDate;
-    state.selectedMonth = state.byIso.get(requestedDate).month;
+    state.selectedYearMonth = requestedDate.slice(0, 7);
     return;
   }
 
-  // Always auto-detect today's date in Vietnam timezone (Asia/Ho_Chi_Minh)
-  const todayMappedIso = getMappedToday2027Iso();
-  state.selectedIso = todayMappedIso;
-  state.selectedMonth = state.byIso.get(todayMappedIso)?.month || 1;
+  // Always auto-detect exact today's date in Vietnam timezone (Asia/Ho_Chi_Minh)
+  const todayIso = getMappedTodayIso();
+  state.selectedIso = todayIso;
+  state.selectedYearMonth = todayIso.slice(0, 7);
 }
 
 function syncUrlState() {
   try {
     const url = new URL(window.location.href);
-    const todayMappedIso = getMappedToday2027Iso();
+    const todayIso = getMappedTodayIso();
     // Keep URL clean on default today view so reloads/bookmarks always auto-detect the new today
-    if (state.selectedIso === todayMappedIso) {
+    if (state.selectedIso === todayIso) {
       url.searchParams.delete('date');
     } else {
       url.searchParams.set('date', state.selectedIso);
@@ -444,7 +458,7 @@ function selectDayByIso(iso, { switchToDaily = false, direction = 'none' } = {})
 
   navigateWithTransition(() => {
     state.selectedIso = iso;
-    state.selectedMonth = target.month;
+    state.selectedYearMonth = iso.slice(0, 7);
     state.loichuaIso = iso;
     if (switchToDaily) state.view = 'daily';
     render();
@@ -456,7 +470,7 @@ function stepDay(delta) {
   if (idx === -1) return;
   const next = state.days[idx + delta];
   if (!next) {
-    showToast(delta < 0 ? 'Đây là ngày đầu tiên của năm 2027' : 'Đây là ngày cuối cùng của năm 2027');
+    showToast(delta < 0 ? 'Đây là ngày đầu tiên trong lịch (01/12/2026)' : 'Đây là ngày cuối cùng của năm 2027');
     return;
   }
   selectDayByIso(next.iso, { direction: delta > 0 ? 'forward' : 'backward' });
@@ -464,14 +478,15 @@ function stepDay(delta) {
 
 function jumpToTodayOrSameDay() {
   state.vnToday = getVietnamTodayParts();
-  const targetIso = getMappedToday2027Iso();
+  const targetIso = getMappedTodayIso();
+  const targetDay = state.byIso.get(targetIso);
   const { year, month, day } = state.vnToday;
   selectDayByIso(targetIso, { switchToDaily: true, direction: 'auto' });
   const ddmm = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
-  if (year !== 2027) {
-    showToast(`Hôm nay ${ddmm}/${year} • Đang mở ngày ${ddmm} trên Lịch 2027`);
+  if (targetDay && targetDay.year === year) {
+    showToast(`Đang xem hôm nay (${ddmm}/${year})`);
   } else {
-    showToast(`Đang xem hôm nay (${ddmm}/2027)`);
+    showToast(`Hôm nay ${ddmm}/${year} • Đang mở ngày ${ddmm} trên Lịch 2027`);
   }
 }
 
@@ -484,19 +499,33 @@ function switchView(nextView) {
   }, 'none');
 }
 
-function selectMonth(monthNum) {
-  if (monthNum < 1 || monthNum > 12 || monthNum === state.selectedMonth) return;
-  const dir = monthNum > state.selectedMonth ? 'forward' : 'backward';
+function selectYearMonth(ym) {
+  const curIdx = state.availableMonths.indexOf(state.selectedYearMonth);
+  const nextIdx = state.availableMonths.indexOf(ym);
+  if (nextIdx === -1 || ym === state.selectedYearMonth) return;
+  const dir = nextIdx > curIdx ? 'forward' : 'backward';
   navigateWithTransition(() => {
-    state.selectedMonth = monthNum;
-    // Keep selectedIso inside the viewed month for seamless mobile preview
-    const cur = state.byIso.get(state.selectedIso);
-    if (!cur || cur.month !== monthNum) {
-      const firstOfMonth = toIso(2027, monthNum, 1);
-      if (state.byIso.has(firstOfMonth)) state.selectedIso = firstOfMonth;
+    state.selectedYearMonth = ym;
+    // Keep selectedIso inside the viewed month for seamless mobile preview & Lời Chúa sync
+    if (!state.selectedIso.startsWith(`${ym}-`)) {
+      const todayIso = getMappedTodayIso();
+      if (todayIso.startsWith(`${ym}-`)) {
+        state.selectedIso = todayIso;
+      } else {
+        const firstOfMonth = `${ym}-01`;
+        if (state.byIso.has(firstOfMonth)) state.selectedIso = firstOfMonth;
+      }
+      state.loichuaIso = state.selectedIso;
     }
     render();
   }, dir);
+}
+
+function stepMonth(delta) {
+  const curIdx = state.availableMonths.indexOf(state.selectedYearMonth);
+  if (curIdx === -1) return;
+  const nextYm = state.availableMonths[curIdx + delta];
+  if (nextYm) selectYearMonth(nextYm);
 }
 
 /* ============================================================================
@@ -517,9 +546,10 @@ function renderDailyView() {
   const isFirstDay = idx <= 0;
   const isLastDay = idx >= state.days.length - 1;
 
+  const dYear = d.year || Number(d.iso.slice(0, 4));
   const { year: realY, month: realM, day: realD } = state.vnToday;
-  const todayMappedIso = getMappedToday2027Iso();
-  const isViewingToday = d.iso === todayMappedIso;
+  const todayIso = getMappedTodayIso();
+  const isViewingToday = d.iso === todayIso;
   const realDdMm = `${String(realD).padStart(2, '0')}/${String(realM).padStart(2, '0')}`;
   const todayLabel = `Hôm nay (${realDdMm})`;
 
@@ -540,7 +570,7 @@ function renderDailyView() {
   const rankDisplay = d.rank || (flags.isSunday ? 'Chúa nhật' : 'Ngày thường');
   const feastHeading = d.feast
     ? esc(d.feast)
-    : `Ngày thường — ${esc(d.dow)}, ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/2027`;
+    : `Ngày thường — ${esc(d.dow)}, ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/${dYear}`;
 
   // Lunar special tag
   let lunarTag = 'Âm lịch';
@@ -608,9 +638,9 @@ function renderDailyView() {
         </div>
 
         <div class="daily-tools-right">
-          <label class="date-picker-pill" title="Chọn nhanh ngày bất kỳ trong năm 2027">
+          <label class="date-picker-pill" title="Chọn nhanh ngày bất kỳ (12/2026 – 12/2027)">
             <span>Chọn ngày:</span>
-            <input type="date" id="quickDateInput" value="${d.iso}" min="2027-01-01" max="2027-12-31" aria-label="Chọn ngày trong năm 2027">
+            <input type="date" id="quickDateInput" value="${d.iso}" min="${getMinIso()}" max="${getMaxIso()}" aria-label="Chọn ngày xem lịch">
           </label>
         </div>
       </div>
@@ -670,7 +700,7 @@ function renderDailyView() {
         <!-- Right / Main: Tactile Tear-Off Daily Calendar Sheet -->
         <div class="sheet-panel rank-${flags.rankVisual}">
           <div class="sheet-binder">
-            <span class="binder-month">Tháng ${d.month} • Năm 2027</span>
+            <span class="binder-month">Tháng ${d.month} • Năm ${dYear}</span>
             <div class="binder-rings" aria-hidden="true">
               <span class="binder-ring"></span>
               <span class="binder-ring"></span>
@@ -688,10 +718,10 @@ function renderDailyView() {
                     <span class="solar-dow">${esc(d.dow)}</span>
                     ${isViewingToday ? '<span class="today-pill-badge">Hôm nay</span>' : ''}
                   </div>
-                  <div class="solar-full">Ngày ${d.day} tháng ${d.month} năm 2027</div>
+                  <div class="solar-full">Ngày ${d.day} tháng ${d.month} năm ${dYear}</div>
                   ${
-                    isViewingToday && realY !== 2027
-                      ? `<div class="today-year-note">Hôm nay thực tế: ${realDdMm}/${realY} (hiển thị theo ngày ${realDdMm} Lịch 2027)</div>`
+                    isViewingToday && realY !== dYear
+                      ? `<div class="today-year-note">Hôm nay thực tế: ${realDdMm}/${realY} (hiển thị theo ngày ${realDdMm} Lịch ${dYear})</div>`
                       : ''
                   }
                 </div>
@@ -750,7 +780,7 @@ function renderDailyView() {
 
       <section class="week-strip-wrap" aria-label="Chuyển nhanh các ngày lân cận">
         <div class="week-strip-head">
-          <span>Các ngày quanh ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/2027</span>
+          <span>Các ngày quanh ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/${dYear}</span>
           <span>✦ Có lễ Dòng Capuchin</span>
         </div>
         <div class="week-strip">
@@ -773,7 +803,7 @@ function renderDailyView() {
   });
   document.getElementById('openThemeFromSheetBtn')?.addEventListener('click', () => openSettingsDialog());
   document.getElementById('viewMonthBtn')?.addEventListener('click', () => {
-    state.selectedMonth = d.month;
+    state.selectedYearMonth = d.iso.slice(0, 7);
     switchView('monthly');
   });
   document.getElementById('shareDayBtn')?.addEventListener('click', () => shareCurrentDay(d, quote));
@@ -814,16 +844,17 @@ function bindTouchSwipe(surface) {
 }
 
 async function shareCurrentDay(d, quote) {
+  const dYear = d.year || Number(d.iso.slice(0, 4));
   const capLine = d.capFeast
     ? `\n✦ Lễ Dòng Capuchin: ${d.capFeast.split(/\n+/).map((s) => s.trim()).filter(Boolean).join(' • ')}${d.capRank ? ` (${d.capRank})` : ''}`
     : '';
   const summary = [
-    `📅 ${d.dow}, ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/2027 (ÂL: ${d.lunar})`,
+    `📅 ${d.dow}, ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/${dYear} (ÂL: ${d.lunar})`,
     d.feast ? `⛪ ${d.feast}${d.rank ? ` [${d.rank}]` : ''}` : '⛪ Ngày thường',
     d.gospel ? `📖 Tin Mừng: ${d.gospel}` : '',
     capLine.trim(),
     `🕊️ “${quote.text}” — ${quote.author}`,
-    `— Lịch Capuchin Việt Nam 2027 (Pace e Bene)`,
+    `— Lịch Capuchin Việt Nam (Pace e Bene)`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -831,7 +862,7 @@ async function shareCurrentDay(d, quote) {
   if (navigator.share) {
     try {
       await navigator.share({
-        title: `Lịch Capuchin VN — ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/2027`,
+        title: `Lịch Capuchin VN — ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/${dYear}`,
         text: summary,
         url: window.location.href,
       });
@@ -875,7 +906,7 @@ function getPreferredLoiChuaIso() {
 function hasArchivedLoiChua(iso) {
   if (!iso) return false;
   if (state.loichuaCache.has(iso)) return true;
-  if (iso.startsWith('2027-') && state.byIso.has(iso)) return true;
+  if (state.byIso.has(iso)) return true;
   return Boolean(state.loichuaManifest?.available?.some((a) => a.dateIso === iso));
 }
 
@@ -911,20 +942,20 @@ async function ensureLoiChuaDoc(iso) {
   if (!iso) return null;
   if (state.loichuaCache.has(iso)) return state.loichuaCache.get(iso);
 
-  // 1. For any 2027 date, load its monthly bundle (2027-01.json .. 2027-12.json)
-  if (/^2027-\d{2}-\d{2}$/.test(iso)) {
+  // 1. For any calendar date (2026-12 or 2027-01..12), load its monthly bundle
+  if (/^(2026-12|2027-\d{2})-\d{2}$/.test(iso) || state.byIso.has(iso)) {
     const monthKey = iso.slice(0, 7);
     await loadLoiChuaMonthBundle(monthKey);
     if (state.loichuaCache.has(iso)) return state.loichuaCache.get(iso);
   }
 
-  // 2. Fallback to individual YYYY-MM-DD.json file (e.g. live-synced 2026 or exact 2027 file)
+  // 2. Fallback to individual YYYY-MM-DD.json file (live-synced daily article)
   try {
     const resp = await fetch(`./data/loichua/${iso}.json`);
     if (!resp.ok) return null;
     const doc = await resp.json();
-    state.loichuaCache.set(iso, doc);
-    return doc;
+    state.loichuaCache.set(iso, { ...doc, isExactYear: true });
+    return state.loichuaCache.get(iso);
   } catch {
     return null;
   }
@@ -966,8 +997,9 @@ async function refreshLoiChuaLive() {
     }
 
     const todayIso = getVnTodayIso();
-    // 2. If today's Vietnam reading isn't yet in synced archive, try live browser fetch from loichuahomnay.vn
-    if (!hasArchivedLoiChua(todayIso)) {
+    const hasExactTodaySynced = Boolean(state.loichuaManifest?.available?.some((a) => a.dateIso === todayIso));
+    // 2. If today's exact Vietnam reading isn't yet in synced archive, try live browser fetch from loichuahomnay.vn
+    if (!hasExactTodaySynced) {
       const homeHtml = await fetchViaCorsProxy('https://loichuahomnay.vn/');
       const links = extractDailyLinksFromHome(homeHtml);
       const target = links.find((l) => l.dateIso === todayIso) || links[0];
@@ -978,7 +1010,7 @@ async function refreshLoiChuaLive() {
           sourceUrl: target.url,
         });
         if (doc.gospel || doc.readings.length) {
-          state.loichuaCache.set(doc.dateIso, doc);
+          state.loichuaCache.set(doc.dateIso, { ...doc, sourceDateIso: doc.dateIso, isExactYear: true });
           if (!state.loichuaManifest) {
             state.loichuaManifest = { available: [], featured: {}, updatedAt: new Date().toISOString() };
           }
@@ -992,7 +1024,9 @@ async function refreshLoiChuaLive() {
               reflectionCount: doc.reflections.length,
             });
           }
-          state.loichuaIso = doc.dateIso;
+          if ((state.loichuaIso || state.selectedIso) === todayIso) {
+            state.loichuaIso = doc.dateIso;
+          }
           showToast(`Đã tải trực tiếp Lời Chúa ${formatIsoVi(doc.dateIso)} từ loichuahomnay.vn`);
           return;
         }
@@ -1085,9 +1119,10 @@ function buildInlineLoiChuaCardInnerHtml(selectedIso, cachedDoc) {
     `;
   }
 
+  const fallbackTitle = cachedDoc.shortTitle || cachedDoc.title || `Lời Chúa ngày ${formatIsoVi(selectedIso)}`;
   const title = calDay?.feast
     ? `${calDay.feast}${calDay.gospel ? ` (${calDay.gospel})` : ''}`
-    : (cachedDoc.shortTitle || cachedDoc.title || `Lời Chúa ngày ${formatIsoVi(selectedIso)}`);
+    : `${fallbackTitle}${calDay?.gospel && !fallbackTitle.includes(calDay.gospel) ? ` (${calDay.gospel})` : ''}`;
   const quote = cachedDoc.leadQuote || '';
   const readingCount = cachedDoc.readings?.length || 0;
   const reflCount = cachedDoc.reflections?.length || 0;
@@ -1216,27 +1251,27 @@ async function renderLoiChuaView() {
     return;
   }
 
-  const todayMappedIso = getMappedToday2027Iso();
+  const todayIso = getMappedTodayIso();
   const realTodayIso = getVnTodayIso();
   const idx = state.days.findIndex((x) => x.iso === targetIso);
   const isFirstDay = idx === 0;
   const isLastDay = idx === state.days.length - 1;
-  const is2027Date = idx !== -1;
+  const isInCalendar = idx !== -1;
 
-  // Build surrounding 7-day quick pills around the selected 2027 date
+  // Build surrounding 7-day quick pills around the selected date
   let datePillsHtml = '';
-  if (is2027Date) {
+  if (isInCalendar) {
     const start = Math.max(0, Math.min(idx - 3, state.days.length - 7));
     datePillsHtml = state.days.slice(start, start + 7).map((sd) => {
       const ddmm = `${String(sd.day).padStart(2, '0')}/${String(sd.month).padStart(2, '0')}`;
-      const label = sd.iso === todayMappedIso ? `Hôm nay (${ddmm})` : `${DOW_SHORT[sd.dow]} ${ddmm}`;
+      const label = sd.iso === todayIso ? `Hôm nay (${ddmm})` : `${DOW_SHORT[sd.dow]} ${ddmm}`;
       return `<button type="button" class="chip ${sd.iso === targetIso ? 'is-active' : ''}" data-pick-lc="${sd.iso}">${esc(label)}</button>`;
     }).join('');
   }
 
-  // If currently still in 2026 and real today's 2026 live reading exists, add optional quick chip
-  const hasReal2026Today = realTodayIso !== todayMappedIso && state.loichuaManifest?.available?.some((a) => a.dateIso === realTodayIso);
-  if (hasReal2026Today) {
+  // If real-world date is outside the Dec 2026–Dec 2027 calendar range and has a live-synced reading, offer quick chip
+  const hasExternalLiveToday = realTodayIso !== todayIso && state.loichuaManifest?.available?.some((a) => a.dateIso === realTodayIso);
+  if (hasExternalLiveToday) {
     datePillsHtml += `<button type="button" class="chip ${targetIso === realTodayIso ? 'is-active' : ''}" data-pick-lc="${realTodayIso}">Trực tiếp ${formatIsoVi(realTodayIso)}</button>`;
   }
 
@@ -1252,9 +1287,10 @@ async function renderLoiChuaView() {
     )
     .join('');
 
-  const calHeaderTitle = is2027Date && calDay?.feast
+  const fallbackDocTitle = doc.shortTitle || doc.title;
+  const calHeaderTitle = isInCalendar && calDay?.feast
     ? `${calDay.feast}${calDay.gospel ? ` (${calDay.gospel})` : ''}`
-    : (doc.shortTitle || doc.title);
+    : `${fallbackDocTitle}${isInCalendar && calDay?.gospel && !fallbackDocTitle.includes(calDay.gospel) ? ` (${calDay.gospel})` : ''}`;
 
   const cycleBadge = doc.isExactYear
     ? 'Đồng bộ trực tiếp từ loichuahomnay.vn'
@@ -1264,20 +1300,20 @@ async function renderLoiChuaView() {
     <div class="loichua-shell">
       <div class="daily-toolbar">
         <div class="date-nav-group">
-          <button type="button" class="btn-nav-day" id="lcPrevDayBtn" ${!is2027Date || isFirstDay ? 'disabled' : ''} aria-label="Bài đọc ngày hôm trước">
+          <button type="button" class="btn-nav-day" id="lcPrevDayBtn" ${!isInCalendar || isFirstDay ? 'disabled' : ''} aria-label="Bài đọc ngày hôm trước">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Ngày trước</span>
           </button>
-          <button type="button" class="btn-nav-day btn-today" id="lcTodayBtn">Hôm nay (${formatIsoVi(todayMappedIso).slice(0, 5)})</button>
-          <button type="button" class="btn-nav-day" id="lcNextDayBtn" ${!is2027Date || isLastDay ? 'disabled' : ''} aria-label="Bài đọc ngày hôm sau">
+          <button type="button" class="btn-nav-day btn-today" id="lcTodayBtn">Hôm nay (${formatIsoVi(todayIso).slice(0, 5)})</button>
+          <button type="button" class="btn-nav-day" id="lcNextDayBtn" ${!isInCalendar || isLastDay ? 'disabled' : ''} aria-label="Bài đọc ngày hôm sau">
             <span>Ngày sau</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
         <div class="daily-tools-right">
-          <label class="date-picker-pill" title="Chọn ngày bất kỳ để đọc Lời Chúa">
+          <label class="date-picker-pill" title="Chọn ngày bất kỳ để đọc Lời Chúa (12/2026 – 12/2027)">
             <span>Chọn ngày:</span>
-            <input type="date" id="lcDateInput" value="${is2027Date ? targetIso : todayMappedIso}" min="2027-01-01" max="2027-12-31" aria-label="Chọn ngày xem Lời Chúa">
+            <input type="date" id="lcDateInput" value="${isInCalendar ? targetIso : todayIso}" min="${getMinIso()}" max="${getMaxIso()}" aria-label="Chọn ngày xem Lời Chúa">
           </label>
         </div>
       </div>
@@ -1285,7 +1321,7 @@ async function renderLoiChuaView() {
       <article class="loichua-hero-card">
         <header class="loichua-hero-top">
           <div class="loichua-hero-meta">
-            <span class="loichua-kicker">📖 Lời Chúa ngày ${formatIsoVi(targetIso)}${is2027Date && calDay ? ` • ${esc(calDay.dow)}` : ''}</span>
+            <span class="loichua-kicker">📖 Lời Chúa ngày ${formatIsoVi(targetIso)}${isInCalendar && calDay ? ` • ${esc(calDay.dow)}` : ''}</span>
             <span class="loichua-kicker">${esc(cycleBadge)}</span>
           </div>
           <h1>${esc(calHeaderTitle)}</h1>
@@ -1295,7 +1331,7 @@ async function renderLoiChuaView() {
             </button>
             <button type="button" class="btn-hero-light" id="copyLoiChuaBtn">📋 Sao chép bài đọc</button>
             ${
-              is2027Date
+              isInCalendar
                 ? `<button type="button" class="btn-hero-light" id="jumpCalFromLcBtn">📅 Xem tờ lịch ${formatIsoVi(targetIso)}</button>`
                 : ''
             }
@@ -1330,7 +1366,7 @@ async function renderLoiChuaView() {
   document.getElementById('lcNextDayBtn')?.addEventListener('click', () => stepDay(1));
   document.getElementById('lcTodayBtn')?.addEventListener('click', () => {
     state.vnToday = getVietnamTodayParts();
-    const mapped = getMappedToday2027Iso();
+    const mapped = getMappedTodayIso();
     state.loichuaIso = mapped;
     selectDayByIso(mapped, { direction: 'auto' });
   });
@@ -1377,9 +1413,13 @@ function matchesMonthFilter(d, filter) {
 }
 
 function renderMonthlyView() {
-  const m = state.selectedMonth;
-  const monthDays = state.days.filter((x) => x.month === m);
-  const selectedDay = state.byIso.get(state.selectedIso)?.month === m
+  const ym = state.availableMonths.includes(state.selectedYearMonth)
+    ? state.selectedYearMonth
+    : state.availableMonths[0];
+  const [y, m] = ym.split('-').map(Number);
+  const ymIdx = state.availableMonths.indexOf(ym);
+  const monthDays = state.days.filter((x) => x.iso.startsWith(`${ym}-`));
+  const selectedDay = state.byIso.get(state.selectedIso)?.iso.startsWith(`${ym}-`)
     ? state.byIso.get(state.selectedIso)
     : monthDays[0];
 
@@ -1388,14 +1428,20 @@ function renderMonthlyView() {
   const capCount = monthDays.filter((x) => x.capFeast).length;
   const solemnCount = monthDays.filter((x) => x.rank === 'Lễ trọng' || x.capRank === 'Lễ trọng').length;
 
-  const monthsStripHtml = Array.from({ length: 12 }, (_, i) => {
-    const mn = i + 1;
-    return `<button type="button" class="month-pill ${mn === m ? 'is-active' : ''}" data-pick-month="${mn}">T${mn}</button>`;
-  }).join('');
+  const monthsStripHtml = state.availableMonths
+    .map((itemYm) => {
+      const [iy, im] = itemYm.split('-').map(Number);
+      const label = iy === 2026 ? `T${im}/26` : `T${im}`;
+      const cls = ['month-pill', itemYm === ym ? 'is-active' : '', iy === 2026 ? 'is-prev-year' : '']
+        .filter(Boolean)
+        .join(' ');
+      return `<button type="button" class="${cls}" data-pick-ym="${itemYm}" title="Tháng ${im} năm ${iy}">${label}</button>`;
+    })
+    .join('');
 
   let bodyHtml = '';
 
-  const todayMappedIso = getMappedToday2027Iso();
+  const todayIso = getMappedTodayIso();
 
   if (state.monthlyMode === 'grid') {
     const leadingBlanks = DOW_INDEX_MON_FIRST[monthDays[0].dow] ?? 0;
@@ -1427,9 +1473,9 @@ function renderMonthlyView() {
       const capShort = f.capItems.join(' • ');
 
       cells.push(`
-        <button type="button" class="${cls}" data-grid-iso="${d.iso}" aria-label="${esc(d.dow)} ngày ${d.day} tháng ${d.month}, âm lịch ${esc(d.lunar)}${d.feast ? ', ' + esc(d.feast) : ''}">
+        <button type="button" class="${cls}" data-grid-iso="${d.iso}" aria-label="${esc(d.dow)} ngày ${d.day} tháng ${d.month} năm ${y}, âm lịch ${esc(d.lunar)}${d.feast ? ', ' + esc(d.feast) : ''}">
           <div class="cell-top">
-            <span class="cell-solar">${String(d.day).padStart(2, '0')}${d.iso === todayMappedIso ? '<span class="cell-today-dot" title="Hôm nay"></span>' : ''}</span>
+            <span class="cell-solar">${String(d.day).padStart(2, '0')}${d.iso === todayIso ? '<span class="cell-today-dot" title="Hôm nay"></span>' : ''}</span>
             <span class="cell-lunar ${f.isLunarHL ? 'is-lunar-hl' : ''}">${esc(d.lunar)}</span>
           </div>
           <div class="cell-details">
@@ -1454,7 +1500,7 @@ function renderMonthlyView() {
       <section class="mobile-selected-preview" aria-label="Chi tiết ngày đang chọn">
         <div class="card-kicker-row">
           <strong style="color: ${sf.isRed ? 'var(--lit-red)' : sf.isKinh ? 'var(--lit-kinh)' : sf.isOblig ? 'var(--lit-blue)' : 'var(--theme-accent)'}">
-            ${esc(selectedDay.dow)}, ${String(selectedDay.day).padStart(2, '0')}/${String(selectedDay.month).padStart(2, '0')}/2027 • ÂL ${esc(selectedDay.lunar)}
+            ${esc(selectedDay.dow)}, ${String(selectedDay.day).padStart(2, '0')}/${String(selectedDay.month).padStart(2, '0')}/${y} • ÂL ${esc(selectedDay.lunar)}
           </strong>
           ${selectedDay.rank ? `<span class="rank-badge">${esc(selectedDay.rank)}</span>` : ''}
         </div>
@@ -1472,7 +1518,7 @@ function renderMonthlyView() {
     `;
 
     bodyHtml = `
-      <section class="cal-grid-card" aria-label="Bảng lịch tháng ${m} năm 2027">
+      <section class="cal-grid-card" aria-label="Bảng lịch tháng ${m} năm ${y}">
         <div class="cal-weekdays" aria-hidden="true">
           <div class="cal-weekday">T2</div>
           <div class="cal-weekday">T3</div>
@@ -1527,7 +1573,7 @@ function renderMonthlyView() {
       : '<div style="padding:28px;text-align:center" class="muted">Không có ngày nào khớp bộ lọc trong tháng này.</div>';
 
     bodyHtml = `
-      <section class="print-list-card" aria-label="Danh sách lịch tháng ${m} theo bản in Canva">
+      <section class="print-list-card" aria-label="Danh sách lịch tháng ${m} năm ${y}">
         <div class="print-list-head">
           <span>DL</span>
           <span>ÂL</span>
@@ -1543,14 +1589,14 @@ function renderMonthlyView() {
       <section class="monthly-header-card">
         <div class="monthly-top-bar">
           <div class="month-heading-wrap">
-            <button type="button" class="btn-nav-day" id="prevMonthBtn" ${m <= 1 ? 'disabled' : ''} aria-label="Tháng trước">
+            <button type="button" class="btn-nav-day" id="prevMonthBtn" ${ymIdx <= 0 ? 'disabled' : ''} aria-label="Tháng trước">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
             <div>
-              <h1 class="month-heading">Tháng ${m} • Năm 2027</h1>
+              <h1 class="month-heading">Tháng ${m} • Năm ${y}</h1>
               <div class="month-stats">Quý ${['I', 'II', 'III', 'IV'][getQuarterNum(m) - 1]} • ${monthDays.length} ngày • ${solemnCount} Lễ trọng • ${capCount} ngày lễ/kỷ niệm Dòng</div>
             </div>
-            <button type="button" class="btn-nav-day" id="nextMonthBtn" ${m >= 12 ? 'disabled' : ''} aria-label="Tháng sau">
+            <button type="button" class="btn-nav-day" id="nextMonthBtn" ${ymIdx >= state.availableMonths.length - 1 ? 'disabled' : ''} aria-label="Tháng sau">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
           </div>
@@ -1563,7 +1609,7 @@ function renderMonthlyView() {
           </div>
         </div>
 
-        <div class="months-strip" role="navigation" aria-label="Chọn nhanh tháng trong năm 2027">
+        <div class="months-strip" role="navigation" aria-label="Chọn nhanh tháng (12/2026 – 12/2027)">
           ${monthsStripHtml}
         </div>
 
@@ -1590,11 +1636,11 @@ function renderMonthlyView() {
   `;
 
   // Bind monthly events
-  document.getElementById('prevMonthBtn')?.addEventListener('click', () => selectMonth(m - 1));
-  document.getElementById('nextMonthBtn')?.addEventListener('click', () => selectMonth(m + 1));
+  document.getElementById('prevMonthBtn')?.addEventListener('click', () => stepMonth(-1));
+  document.getElementById('nextMonthBtn')?.addEventListener('click', () => stepMonth(1));
 
-  els.stage.querySelectorAll('[data-pick-month]').forEach((btn) => {
-    btn.addEventListener('click', () => selectMonth(Number(btn.dataset.pickMonth)));
+  els.stage.querySelectorAll('[data-pick-ym]').forEach((btn) => {
+    btn.addEventListener('click', () => selectYearMonth(btn.dataset.pickYm));
   });
 
   els.stage.querySelectorAll('[data-month-mode]').forEach((btn) => {
@@ -1621,6 +1667,7 @@ function renderMonthlyView() {
       if (isCompact && state.selectedIso !== iso) {
         // First tap on mobile selects & updates inline preview card; second tap opens full daily sheet
         state.selectedIso = iso;
+        state.loichuaIso = iso;
         renderMonthlyView();
       } else {
         selectDayByIso(iso, { switchToDaily: true, direction: 'none' });
@@ -1752,8 +1799,9 @@ function renderAboutView() {
 function buildSearchIndex() {
   state.searchIndex = state.days.map((d) => {
     const f = getDayFlags(d);
+    const y = d.year || Number(d.iso.slice(0, 4));
     const haystack = normalizeVi(
-      `${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')} ${d.day}/${d.month} ${d.lunar} ${d.dow} ${d.feast} ${d.rank} ${d.gospel} ${d.capFeast} ${d.capRank}`,
+      `${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}/${y} ${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')} ${d.day}/${d.month} ${y} ${d.lunar} ${d.dow} ${d.feast} ${d.rank} ${d.gospel} ${d.capFeast} ${d.capRank}`,
     );
     return { d, f, haystack };
   });
@@ -1777,16 +1825,17 @@ function renderSearchResults() {
   els.searchMeta.textContent =
     matched.length === 0
       ? 'Không tìm thấy ngày lễ phù hợp.'
-      : `Tìm thấy ${matched.length} ngày trong năm 2027${matched.length > shown.length ? ` (hiển thị ${shown.length} kết quả đầu tiên)` : ''}`;
+      : `Tìm thấy ${matched.length} ngày (12/2026 – 12/2027)${matched.length > shown.length ? ` (hiển thị ${shown.length} kết quả đầu tiên)` : ''}`;
 
   els.searchResults.innerHTML = shown
     .map(({ d, f }) => {
       const cls = ['search-item', f.isRed ? 'is-red' : f.isOblig ? 'is-blue' : ''].filter(Boolean).join(' ');
       const capLine = f.capItems.join(' • ');
+      const dateStr = `${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}${d.year === 2026 ? '/26' : ''}`;
       return `
         <button type="button" class="${cls}" role="listitem" data-search-iso="${d.iso}">
           <div class="si-date">
-            <strong>${String(d.day).padStart(2, '0')}/${String(d.month).padStart(2, '0')}</strong>
+            <strong>${dateStr}</strong>
             <span>${DOW_SHORT[d.dow]} • ÂL ${esc(d.lunar)}</span>
           </div>
           <div class="si-body">
@@ -1967,17 +2016,17 @@ function wireGlobalEvents() {
       openSearchDialog();
     } else if (e.key === 'ArrowLeft') {
       if (state.view === 'daily' || state.view === 'loichua') stepDay(-1);
-      else if (state.view === 'monthly') selectMonth(state.selectedMonth - 1);
+      else if (state.view === 'monthly') stepMonth(-1);
     } else if (e.key === 'ArrowRight') {
       if (state.view === 'daily' || state.view === 'loichua') stepDay(1);
-      else if (state.view === 'monthly') selectMonth(state.selectedMonth + 1);
+      else if (state.view === 'monthly') stepMonth(1);
     }
   });
 }
 
 function checkTodayRollover() {
   if (!state.days.length) return;
-  const prevMapped = getMappedToday2027Iso();
+  const prevMapped = getMappedTodayIso();
   const prevRealIso = getVnTodayIso();
   const fresh = getVietnamTodayParts();
   const freshRealIso = toIso(fresh.year, fresh.month, fresh.day);
@@ -1985,19 +2034,17 @@ function checkTodayRollover() {
 
   const wasOnToday = state.selectedIso === prevMapped;
   state.vnToday = fresh;
-  const newMapped = getMappedToday2027Iso();
+  const newMapped = getMappedTodayIso();
   if (wasOnToday) {
     state.selectedIso = newMapped;
-    state.selectedMonth = state.byIso.get(newMapped)?.month || 1;
+    state.selectedYearMonth = newMapped.slice(0, 7);
+    state.loichuaIso = newMapped;
   }
   // Silently check if new Lời Chúa was synced for the new day
   fetch(`./data/loichua/latest.json?t=${Date.now()}`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((m) => {
-      if (m) {
-        hydrateLoiChuaManifest(m);
-        state.loichuaIso = getPreferredLoiChuaIso();
-      }
+      if (m) hydrateLoiChuaManifest(m);
       render();
     })
     .catch(() => render());
@@ -2007,19 +2054,26 @@ async function init() {
   loadSavedPreferences();
   wireGlobalEvents();
 
-  const [, calResp, lcResp] = await Promise.all([
+  const [, dec2026Resp, cal2027Resp, lcResp] = await Promise.all([
     ensureTemporal(),
+    fetch('./data/calendar-2026-12.json').catch(() => null),
     fetch('./data/calendar-2027.json'),
     fetch('./data/loichua/latest.json').catch(() => null),
   ]);
 
-  if (!calResp.ok) {
-    els.stage.innerHTML = '<div class="loading-shell"><p>Không tải được dữ liệu lịch 2027. Vui lòng tải lại trang.</p></div>';
+  if (!cal2027Resp.ok) {
+    els.stage.innerHTML = '<div class="loading-shell"><p>Không tải được dữ liệu lịch. Vui lòng tải lại trang.</p></div>';
     return;
   }
 
-  state.days = await calResp.json();
+  const days2026 = dec2026Resp && dec2026Resp.ok ? await dec2026Resp.json() : [];
+  const days2027 = await cal2027Resp.json();
+  state.days = [...days2026, ...days2027].map((d) => ({
+    ...d,
+    year: d.year || Number(d.iso.slice(0, 4)),
+  }));
   state.byIso = new Map(state.days.map((d) => [d.iso, d]));
+  state.availableMonths = [...new Set(state.days.map((d) => d.iso.slice(0, 7)))];
   state.vnToday = getVietnamTodayParts();
 
   if (lcResp && lcResp.ok) {

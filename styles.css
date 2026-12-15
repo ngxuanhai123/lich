@@ -1372,16 +1372,16 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
   color: light-dark(#fff, #14100d);
 }
 
-/* 12-Month Strip */
+/* 13-Month Strip (T12/26 + T1..T12 2027) */
 .months-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
   gap: 6px;
 }
 
-@container stage (min-width: 680px) {
+@container stage (min-width: 720px) {
   .months-strip {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(13, minmax(0, 1fr));
   }
 }
 
@@ -1389,11 +1389,16 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface-2);
   color: var(--ink-secondary);
-  padding: 7px 4px;
+  padding: 7px 3px;
   border-radius: 10px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
+  white-space: nowrap;
   transition: all 0.16s ease;
+}
+.month-pill.is-prev-year:not(.is-active) {
+  border-color: color-mix(in srgb, var(--theme-gold) 55%, var(--border-subtle));
+  color: var(--theme-accent);
 }
 .month-pill:hover {
   border-color: var(--theme-accent);

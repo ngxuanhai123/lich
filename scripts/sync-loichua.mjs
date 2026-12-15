@@ -46,10 +46,12 @@ function getVietnamTodayIso() {
   }).format(new Date());
 }
 
-function updateMonthlyBundleIf2027(parsed) {
-  if (!parsed?.dateIso?.startsWith('2027-')) return;
-  const monthKey = parsed.dateIso.slice(0, 7); // 2027-MM
+function updateMonthlyBundle(parsed) {
+  if (!parsed?.dateIso || !/^\d{4}-\d{2}-\d{2}$/.test(parsed.dateIso)) return;
+  const monthKey = parsed.dateIso.slice(0, 7); // YYYY-MM
   const bundlePath = path.join(OUT_DIR, `${monthKey}.json`);
+  const isTrackedRange = monthKey === '2026-12' || monthKey.startsWith('2027-');
+  if (!isTrackedRange && !fs.existsSync(bundlePath)) return;
   let bundle = {};
   if (fs.existsSync(bundlePath)) {
     try {
@@ -62,7 +64,7 @@ function updateMonthlyBundleIf2027(parsed) {
     isExactYear: true,
   };
   fs.writeFileSync(bundlePath, JSON.stringify(bundle), 'utf8');
-  console.log(`  Updated exact 2027 entry inside ${monthKey}.json`);
+  console.log(`  Updated exact entry inside ${monthKey}.json`);
 }
 
 async function main() {
@@ -97,7 +99,7 @@ async function main() {
       }
 
       fs.writeFileSync(outPath, JSON.stringify(parsed, null, 2), 'utf8');
-      updateMonthlyBundleIf2027(parsed);
+      updateMonthlyBundle(parsed);
       syncedCount += 1;
       console.log(
         `  OK ${item.dateIso}: ${parsed.readings.length} readings, gospel=${Boolean(parsed.gospel)}, reflections=${parsed.reflections.length}`,

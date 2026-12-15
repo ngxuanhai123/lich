@@ -21,16 +21,18 @@ const NAMED_ENTITIES = {
 
 export function decodeHtmlEntities(str) {
   if (!str) return '';
-  return str
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
-      const cp = parseInt(hex, 16);
-      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
-    })
-    .replace(/&#(\d+);/g, (_, dec) => {
-      const cp = parseInt(dec, 10);
-      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
-    })
-    .replace(/&([a-zA-Z]+);/g, (full, name) => (name in NAMED_ENTITIES ? NAMED_ENTITIES[name] : full));
+  const decodeOnce = (s) =>
+    s
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+        const cp = parseInt(hex, 16);
+        return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+      })
+      .replace(/&#(\d+);/g, (_, dec) => {
+        const cp = parseInt(dec, 10);
+        return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+      })
+      .replace(/&([a-zA-Z]+);/g, (full, name) => (name in NAMED_ENTITIES ? NAMED_ENTITIES[name] : full));
+  return decodeOnce(decodeOnce(str));
 }
 
 export function extractDailyLinksFromHome(html) {
@@ -117,10 +119,10 @@ function classifyHeading(line, { inReflections, hasGospel }) {
   // Never re-classify commentary prose inside reflections as Scripture readings/Gospel
   if (inReflections || line.length >= 95) return null;
 
-  if (/^BÀI ĐỌC\s*(I{1,2}|1|2)\s*($|[:–-])/i.test(line)) return { kind: 'reading', key: 'bd' };
-  if (/^ĐÁP CA\s*($|[:–-])/i.test(line)) return { kind: 'reading', key: 'dapca' };
-  if (/^(TUNG HÔ TIN MỪNG|ALLELUIA|CÂU XƯỚNG TRƯỚC TIN MỪNG)\s*($|[:–-])/i.test(line)) return { kind: 'reading', key: 'alleluia' };
-  if (!hasGospel && /^(TIN MỪNG|PHÚC ÂM)\s*($|[:–-])/i.test(line)) return { kind: 'gospel', key: 'gospel' };
+  if (/^BÀI ĐỌC\s*(I{1,2}|1|2)\s*($|[:–-]|\(|\s+[1-3]?[A-ZĐ][a-zà-ỹ]{0,4}\s*\d)/i.test(line)) return { kind: 'reading', key: 'bd' };
+  if (/^ĐÁP CA\s*($|[:–-]|\(|\s*Tv\s*\d)/i.test(line)) return { kind: 'reading', key: 'dapca' };
+  if (/^(TUNG HÔ TIN MỪNG|ALLELUIA|CÂU XƯỚNG TRƯỚC TIN MỪNG)\s*($|[:–-]|\(|\s+[1-3]?[A-ZĐ][a-zà-ỹ]{0,4}\s*\d)/i.test(line)) return { kind: 'reading', key: 'alleluia' };
+  if (!hasGospel && /^(TIN MỪNG|PHÚC ÂM)\s*($|[:–-]|\(|\s*(Mt|Mc|Lc|Ga)\s*\d)/i.test(line)) return { kind: 'gospel', key: 'gospel' };
   return null;
 }
 

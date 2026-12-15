@@ -261,6 +261,9 @@ export const THEME_MAP = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 // Ánh xạ chủ đề tự động theo ngày trọng đại / mùa phụng vụ / lễ Dòng,
 // còn các ngày thường xoay vòng mượt mà qua cả 8 chủ đề để mỗi ngày một diện mạo mới!
 const SPECIAL_DATE_THEMES = {
+  '2026-12-08': 'peace',         // Đức Mẹ Vô Nhiễm Nguyên Tội
+  '2026-12-25': 'sandamiano',    // Lễ Chúa Giáng Sinh
+  '2026-12-27': 'brotherhood',   // Lễ Thánh Gia Thất
   '2027-01-01': 'peace',         // Đức Maria Mẹ Thiên Chúa - Ngày Hòa Bình Thế Giới
   '2027-01-03': 'canticle',      // Lễ Chúa Hiển Linh
   '2027-02-06': 'canticle',      // Mồng Một Tết Đinh Mùi - Cầu Bình An Năm Mới
