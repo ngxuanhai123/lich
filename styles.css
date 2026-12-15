@@ -2239,6 +2239,10 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
 .saints-group-divider.is-calendar {
   margin-top: 0;
 }
+.saints-group-divider.is-family {
+  background: color-mix(in srgb, var(--theme-gold) 13%, var(--bg-surface-2));
+  border-left-color: var(--theme-gold);
+}
 .saints-group-divider h4 {
   margin: 0;
   font-family: var(--font-serif);
@@ -2367,6 +2371,20 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
   font-size: 0.67rem;
   font-weight: 700;
   border: 1px solid rgb(255 218 152 / 0.3);
+}
+
+.saint-family-ribbon {
+  position: absolute;
+  bottom: 8px;
+  left: 9px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(88 52 24 / 0.84);
+  backdrop-filter: blur(5px);
+  color: #fff3de;
+  font-size: 0.67rem;
+  font-weight: 700;
+  border: 1px solid rgb(255 214 142 / 0.45);
 }
 
 .saint-card-content {

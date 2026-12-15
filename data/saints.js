@@ -1,8 +1,9 @@
 // Trọn bộ 178 Vị Thánh & Chân Phước của Dòng Anh Em Hèn Mọn Capuchin và Đại Gia Đình Phan Sinh:
-// - Ưu tiên xếp đầu tiên: 59 Vị Thánh & Chân Phước có trong Lịch Phụng Vụ Capuchin Việt Nam 2027 (inCalendar: true).
-// - Tiếp theo: 119 Vị Thánh & Chân Phước Dòng Capuchin & liên kết Capuchin ngoài lịch theo ofmcap.org và capuchins.org (inCalendar: false).
+// - Nhóm 1 (ưu tiên đầu tiên): 59 vị có trong Lịch Phụng Vụ Capuchin Việt Nam 2027 (inCalendar: true).
+// - Nhóm 2: 80 nam tu sĩ Dòng Anh Em Hèn Mọn Capuchin (OFMCap) ngoài lịch (inCalendar: false, branch: 'ofmcap').
+// - Nhóm 3: 39 vị thuộc Gia đình Capuchin ngoài lịch — Nữ tu Clara Capuchin (OSCCap), Dòng Ba & Liên kết Capuchin (inCalendar: false, branch: 'capuchin-family').
 
-import { EXTRA_CAPUCHIN_SAINTS } from './saints-extra.js';
+import { EXTRA_OFMCAP_SAINTS, EXTRA_CAPUCHIN_FAMILY_SAINTS, EXTRA_CAPUCHIN_SAINTS } from './saints-extra.js';
 
 export const CALENDAR_SAINTS = [
   // ======================== THÁNG 1 ========================
@@ -64,8 +65,8 @@ export const CALENDAR_SAINTS = [
     inCalendar: true,
     titleRank: 'Thánh',
     liturgicalRank: 'Lễ nhớ',
-    branch: 'ofmcap',
-    role: 'Nữ tu • Đấng sáng lập Nữ tu Capuchin Vô Nhiễm Lộ Đức',
+    branch: 'capuchin-family',
+    role: 'Nữ tu Dòng Ba Capuchin • Đấng sáng lập Nữ tu Capuchin Vô Nhiễm Lộ Đức',
     featured: false,
     image: 'assets/saints/maria-gesu-santocanale.jpg',
     bio: 'Tên khai sinh là Carolina Concetta Angela Santocanale, sinh ngày 02/10/1852 tại Palermo (Sicilia, Ý) trong một gia đình nam tước giàu có. Từ nhỏ Carolina đã nổi bật bởi trí tuệ sắc bén, đời sống cầu nguyện sâu xa và lòng trắc ẩn dành cho những người nghèo quanh điền trang gia đình. Sau một cơn bạo bệnh kéo dài 15 tháng thời thiếu nữ, ngài dứt khoát từ chối cuộc sống quý tộc để hiến trọn đời phục vụ Chúa.\n\nGia nhập Dòng Ba Phan Sinh tại thế năm 1887 với tên Maria Chúa Giêsu, ngài bắt đầu đi xin của bố thí từng nhà ở thị trấn Cinisi để nuôi trẻ mồ côi, người già neo đơn và bệnh nhân. Ngày 08/12/1909, dưới sự linh hướng của các cha Capuchin, ngài chính thức thành lập Hội dòng Nữ tu Capuchin Đức Mẹ Vô Nhiễm Lộ Đức (Suore Cappuccine dell’Immacolata di Lourdes), kết hợp chiều sâu chiêm niệm Thánh Thể với sứ vụ giáo dục và bác ái giữa lòng thế giới.\n\nNgười dân địa phương kính trọng gọi ngài là “Bà Mẹ của người nghèo” (La Signora Madre). Trải qua nhiều thử thách về sức khỏe và cơ sở vật chất, ngài vẫn giữ vẹn niềm tín thác đơn sơ vào Chúa Quan Phòng cho đến lúc qua đời ngày 27/01/1923. Ngài được Đức Giáo hoàng Phanxicô tôn phong Hiển Thánh ngày 15/05/2022 tại Quảng trường Thánh Phêrô.',
@@ -444,8 +445,8 @@ export const CALENDAR_SAINTS = [
     inCalendar: true,
     titleRank: 'Thánh',
     liturgicalRank: 'Lễ kính',
-    branch: 'ofmcap',
-    role: 'Nữ tu Clara Khó Nghèo Capuchin • Trinh nữ mang Dấu Thánh',
+    branch: 'capuchin-family',
+    role: 'Nữ tu Clara Khó Nghèo Capuchin (OSCCap) • Trinh nữ mang Dấu Thánh',
     featured: false,
     image: 'assets/saints/veronica-giuliani.jpg',
     bio: 'Tên khai sinh là Orsola Giuliani, sinh ngày 27/12/1660 tại Mercatello (Ý) là con út trong bảy chị em gái. Thuở nhỏ cô bé có cá tính mạnh mẽ, sôi nổi nhưng sớm cảm nhận tình yêu nồng nàn đối với cuộc Thương Khó Chúa Giêsu. Năm 1677, vượt qua sự ngăn cản của người cha muốn gả chồng cho mình, Orsola gia nhập đan viện Nữ tu Clara Khó Nghèo Capuchin tại Città di Castello với tên dòng Veronica (“Hình Ảnh Đích Thực”).\n\nSuốt 50 năm đời sống đan tu kín đáo, Thánh Veronica đạt tới một trong những đỉnh cao thần bí vĩ đại nhất lịch sử Hội Thánh. Năm 1694 ngài lãnh nhận dấu ấn mão gai và đến Thứ Sáu Tuần Thánh ngày 05/04/1697, ngài chính thức lãnh nhận Năm Dấu Thánh Chúa Kitô. Để kiểm chứng tính xác thực của các thị kiến, Tòa Thánh và Giám mục sở tại đã đặt ngài dưới sự giám sát vô cùng nghiêm ngặt và tước bỏ quyền bầu cử trong cộng đoàn nhiều năm — ngài vâng phục hoàn toàn với lòng khiêm nhường phi thường.\n\nĐiều kỳ diệu là vị nữ tu thần bí ấy đồng thời lại là một nhà quản trị vô cùng thực tế, minh mẫn và nhân hậu: suốt 11 năm làm Viện mẫu (1716–1727), ngài cải thiện đời sống sinh hoạt cộng đoàn, mở rộng tu viện, đào hệ thống nước sạch cho chị em và viết bộ Nhật ký thiêng liêng đồ sộ hơn 22.000 trang theo lệnh cha giải tội. Ngài qua đời ngày 09/07/1727 và được Đức Giáo hoàng Grêgôriô XVI phong Hiển Thánh năm 1839.',
@@ -974,9 +975,10 @@ export const CALENDAR_SAINTS = [
   },
 ];
 
-// Toàn bộ 178 mục (bao phủ 100% danh sách Thánh & Chân phước trên ofmcap.org và capuchins.org):
-// Ưu tiên xếp 59 vị có trong Lịch Capuchin 2027 trước, sau đó đến 119 vị Capuchin ngoài lịch!
-export const CAPUCHIN_SAINTS = [...CALENDAR_SAINTS, ...EXTRA_CAPUCHIN_SAINTS];
+// Toàn bộ 178 mục theo đúng thứ tự ưu tiên:
+// 1) 59 vị trong Lịch Capuchin 2027 -> 2) 80 tu sĩ OFMCap ngoài lịch -> 3) 39 vị Gia đình Capuchin ngoài lịch!
+export { EXTRA_OFMCAP_SAINTS, EXTRA_CAPUCHIN_FAMILY_SAINTS, EXTRA_CAPUCHIN_SAINTS };
+export const CAPUCHIN_SAINTS = [...CALENDAR_SAINTS, ...EXTRA_OFMCAP_SAINTS, ...EXTRA_CAPUCHIN_FAMILY_SAINTS];
 
 // Thứ tự 5 Vị Thánh Tiêu Biểu đúng theo bố cục Trang 3 bản in Canva
 export const FEATURED_SAINT_IDS = [

@@ -5,7 +5,14 @@ import {
   getAutoThemeForDay,
   getQuoteForDay,
 } from './data/content.js';
-import { CAPUCHIN_SAINTS, CALENDAR_SAINTS, FEATURED_SAINTS, SAINTS_BY_ISO } from './data/saints.js';
+import {
+  CAPUCHIN_SAINTS,
+  CALENDAR_SAINTS,
+  EXTRA_OFMCAP_SAINTS,
+  EXTRA_CAPUCHIN_FAMILY_SAINTS,
+  FEATURED_SAINTS,
+  SAINTS_BY_ISO,
+} from './data/saints.js';
 import {
   extractDailyLinksFromHome,
   parseDailyArticleHtml,
@@ -1824,6 +1831,7 @@ function renderAboutView() {
 
 const SAINT_BRANCH_LABEL = {
   ofmcap: 'OFMCap',
+  'capuchin-family': 'Gia đình Capuchin',
   franciscan: 'Gia đình Phan Sinh',
 };
 
@@ -1871,9 +1879,11 @@ function buildFeaturedSaintCardHtml(s, vertical) {
 function buildSaintDirCardHtml(s) {
   const ribbonHtml = s.featured
     ? '<span class="saint-featured-ribbon">✦ Thánh tiêu biểu</span>'
-    : !s.inCalendar
-      ? '<span class="saint-extra-ribbon">✦ Ngoài Lịch • OFMCap</span>'
-      : '';
+    : s.branch === 'capuchin-family'
+      ? '<span class="saint-family-ribbon">🕊️ Gia đình Capuchin</span>'
+      : !s.inCalendar
+        ? '<span class="saint-extra-ribbon">✦ OFMCap ngoài Lịch</span>'
+        : '';
   const actionsHtml = s.inCalendar
     ? `
         <button type="button" class="saint-jump-btn" data-jump-saint="${s.feastIso}">📅 Ngày ${esc(s.feastDate)} →</button>
@@ -1910,14 +1920,17 @@ function getFilteredSaints() {
   const q = normalizeVi(state.saintsQuery);
   return CAPUCHIN_SAINTS.filter((s) => {
     if (state.saintsFilter === 'calendar' && !s.inCalendar) return false;
-    if (state.saintsFilter === 'extra' && s.inCalendar) return false;
+    if (state.saintsFilter === 'extra-ofmcap' && (s.inCalendar || s.branch !== 'ofmcap')) return false;
+    if (state.saintsFilter === 'extra-family' && (s.inCalendar || s.branch !== 'capuchin-family')) return false;
     if (state.saintsFilter === 'ofmcap' && s.branch !== 'ofmcap') return false;
+    if (state.saintsFilter === 'capuchin-family' && s.branch !== 'capuchin-family') return false;
     if (state.saintsFilter === 'franciscan' && s.branch !== 'franciscan') return false;
     if (state.saintsFilter === 'saint' && s.titleRank !== 'Thánh') return false;
     if (state.saintsFilter === 'blessed' && s.titleRank !== 'Chân phước') return false;
     if (state.saintsMonth && s.month !== state.saintsMonth) return false;
     if (q) {
-      const hay = normalizeVi(`${s.name} ${s.role} ${s.feastDate} ${s.years} ${s.bio} ${s.titleRank} ${s.liturgicalRank} ${s.inCalendar ? 'trong lich' : 'ngoai lich'}`);
+      const branchLabel = SAINT_BRANCH_LABEL[s.branch] || '';
+      const hay = normalizeVi(`${s.name} ${s.role} ${s.feastDate} ${s.years} ${s.bio} ${s.titleRank} ${s.liturgicalRank} ${branchLabel} ${s.inCalendar ? 'trong lich' : 'ngoai lich'}`);
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -1930,27 +1943,49 @@ function buildSaintsGridInnerHtml() {
     return '<p class="muted" style="grid-column:1/-1;text-align:center;padding:24px">Không tìm thấy vị Thánh phù hợp.</p>';
   }
   const calList = list.filter((s) => s.inCalendar);
-  const extraList = list.filter((s) => !s.inCalendar);
+  const extraOfmcapList = list.filter((s) => !s.inCalendar && s.branch === 'ofmcap');
+  const extraFamilyList = list.filter((s) => !s.inCalendar && s.branch === 'capuchin-family');
+  const activeBuckets = [calList, extraOfmcapList, extraFamilyList].filter((g) => g.length > 0).length;
 
-  if (calList.length && extraList.length) {
-    return `
-      <div class="saints-group-divider is-calendar">
-        <div>
-          <h4>📅 Có trong Lịch Capuchin Việt Nam 2027</h4>
-          <p>Ưu tiên xếp trước theo thứ tự lễ phụng vụ từ Tháng 1 đến Tháng 12</p>
+  if (activeBuckets >= 2) {
+    const parts = [];
+    if (calList.length) {
+      parts.push(`
+        <div class="saints-group-divider is-calendar">
+          <div>
+            <h4>📅 Có trong Lịch Capuchin Việt Nam 2027</h4>
+            <p>Ưu tiên xếp trước theo thứ tự lễ phụng vụ từ Tháng 1 đến Tháng 12</p>
+          </div>
+          <span class="saints-group-count">${calList.length} vị</span>
         </div>
-        <span class="saints-group-count">${calList.length} vị</span>
-      </div>
-      ${calList.map(buildSaintDirCardHtml).join('')}
-      <div class="saints-group-divider">
-        <div>
-          <h4>✦ Các vị Thánh &amp; Chân phước Dòng Capuchin ngoài Lịch</h4>
-          <p>Bổ sung đầy đủ theo Danh mục chính thức Tổng quyền Dòng Capuchin (ofmcap.org)</p>
+        ${calList.map(buildSaintDirCardHtml).join('')}
+      `);
+    }
+    if (extraOfmcapList.length) {
+      parts.push(`
+        <div class="saints-group-divider">
+          <div>
+            <h4>✦ Dòng Anh Em Hèn Mọn Capuchin (OFMCap) ngoài Lịch</h4>
+            <p>Các nam tu sĩ (linh mục, tu huynh, học viên) thuộc chính Dòng Nhất OFMCap không có trong Lịch in 2027</p>
+          </div>
+          <span class="saints-group-count">${extraOfmcapList.length} vị</span>
         </div>
-        <span class="saints-group-count">${extraList.length} vị</span>
-      </div>
-      ${extraList.map(buildSaintDirCardHtml).join('')}
-    `;
+        ${extraOfmcapList.map(buildSaintDirCardHtml).join('')}
+      `);
+    }
+    if (extraFamilyList.length) {
+      parts.push(`
+        <div class="saints-group-divider is-family">
+          <div>
+            <h4>🕊️ Gia đình Capuchin ngoài Lịch (Clara Capuchin • Dòng Ba • Liên kết)</h4>
+            <p>Tách riêng khỏi OFMCap: Nữ tu Clara Khó Nghèo Capuchin (OSCCap), Nữ tu &amp; Nam tu Dòng Ba Capuchin và Thành viên Liên kết</p>
+          </div>
+          <span class="saints-group-count">${extraFamilyList.length} vị</span>
+        </div>
+        ${extraFamilyList.map(buildSaintDirCardHtml).join('')}
+      `);
+    }
+    return parts.join('');
   }
   return list.map(buildSaintDirCardHtml).join('');
 }
@@ -1959,17 +1994,21 @@ function buildSaintsSectionHtml() {
   const [f1, f2, ...fRest] = FEATURED_SAINTS;
   const monthsWithSaints = new Set(CAPUCHIN_SAINTS.map((s) => s.month));
   const calCount = CALENDAR_SAINTS.length;
-  const extraCount = CAPUCHIN_SAINTS.length - calCount;
+  const extraOfmcapCount = EXTRA_OFMCAP_SAINTS.length;
+  const extraFamilyCount = EXTRA_CAPUCHIN_FAMILY_SAINTS.length;
   const saintCount = CAPUCHIN_SAINTS.filter((s) => s.titleRank === 'Thánh').length;
   const blessedCount = CAPUCHIN_SAINTS.length - saintCount;
   const ofmcapCount = CAPUCHIN_SAINTS.filter((s) => s.branch === 'ofmcap').length;
-  const franciscanCount = CAPUCHIN_SAINTS.length - ofmcapCount;
+  const capFamilyCount = CAPUCHIN_SAINTS.filter((s) => s.branch === 'capuchin-family').length;
+  const franciscanCount = CAPUCHIN_SAINTS.filter((s) => s.branch === 'franciscan').length;
 
   const filterChips = [
     { id: 'all', label: `Tất cả (${CAPUCHIN_SAINTS.length})` },
     { id: 'calendar', label: `📅 Trong Lịch 2027 (${calCount})` },
-    { id: 'extra', label: `✦ Ngoài Lịch • Capuchin (${extraCount})` },
+    { id: 'extra-ofmcap', label: `✦ OFMCap ngoài Lịch (${extraOfmcapCount})` },
+    { id: 'extra-family', label: `🕊️ Gia đình Capuchin ngoài Lịch (${extraFamilyCount})` },
     { id: 'ofmcap', label: `OFMCap (${ofmcapCount})` },
+    { id: 'capuchin-family', label: `Gia đình Capuchin (${capFamilyCount})` },
     { id: 'franciscan', label: `Gia đình Phan Sinh (${franciscanCount})` },
     { id: 'saint', label: `Các Thánh (${saintCount})` },
     { id: 'blessed', label: `Các Chân phước (${blessedCount})` },
@@ -1995,7 +2034,7 @@ function buildSaintsSectionHtml() {
           <h2>Các vị Thánh tiêu biểu của Dòng</h2>
           <p class="saints-intro">${esc(ORDER_INFO.saintsIntro)}</p>
         </div>
-        <span class="saints-count-pill">✦ ${CAPUCHIN_SAINTS.length} vị • ${calCount} trong lịch • ${extraCount} ngoài lịch</span>
+        <span class="saints-count-pill">✦ ${CAPUCHIN_SAINTS.length} vị • ${calCount} trong lịch • ${extraOfmcapCount} OFMCap ngoài lịch • ${extraFamilyCount} Gia đình Capuchin</span>
       </div>
 
       <div class="featured-saints-wrap">
@@ -2146,7 +2185,13 @@ function openSaintDialog(id) {
           <span class="rank-badge badge-cap">${esc(s.titleRank)}</span>
           <span class="rank-badge ${s.liturgicalRank === 'Lễ trọng' ? 'badge-red' : s.liturgicalRank.startsWith('Lễ kính') ? 'badge-kinh' : s.liturgicalRank === 'Lễ nhớ buộc' ? 'badge-blue' : ''}">${esc(s.liturgicalRank)}</span>
           <span class="rank-badge">${esc(SAINT_BRANCH_LABEL[s.branch] || '')}</span>
-          <span class="rank-badge">${s.inCalendar ? '📅 Có trong Lịch 2027' : '✦ Capuchin ngoài Lịch'}</span>
+          <span class="rank-badge">${
+            s.inCalendar
+              ? '📅 Có trong Lịch 2027'
+              : s.branch === 'ofmcap'
+                ? '✦ OFMCap ngoài Lịch'
+                : '🕊️ Gia đình Capuchin ngoài Lịch'
+          }</span>
         </div>
         <div class="saint-modal-dates">
           <span class="saint-years" style="font-size:0.92rem">🕊️ ${esc(s.years)}</span>
