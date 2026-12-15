@@ -1,6 +1,6 @@
-// Trọn bộ 152 Vị Thánh & Chân Phước của Dòng Anh Em Hèn Mọn Capuchin và Đại Gia Đình Phan Sinh:
+// Trọn bộ 178 Vị Thánh & Chân Phước của Dòng Anh Em Hèn Mọn Capuchin và Đại Gia Đình Phan Sinh:
 // - Ưu tiên xếp đầu tiên: 59 Vị Thánh & Chân Phước có trong Lịch Phụng Vụ Capuchin Việt Nam 2027 (inCalendar: true).
-// - Tiếp theo: 93 Vị Thánh & Chân Phước Dòng Capuchin ngoài lịch theo Danh mục Tổng quyền ofmcap.org (inCalendar: false).
+// - Tiếp theo: 119 Vị Thánh & Chân Phước Dòng Capuchin & liên kết Capuchin ngoài lịch theo ofmcap.org và capuchins.org (inCalendar: false).
 
 import { EXTRA_CAPUCHIN_SAINTS } from './saints-extra.js';
 
@@ -8,7 +8,7 @@ export const CALENDAR_SAINTS = [
   // ======================== THÁNG 1 ========================
   {
     id: 'diego-jose-cadiz',
-    name: 'Chân phước Diego José thành Cádiz',
+    name: 'Chân phước Diego José (Didacus) thành Cádiz',
     years: '1743–1801',
     feastDate: '06/01',
     feastIso: '2027-01-06',
@@ -974,8 +974,8 @@ export const CALENDAR_SAINTS = [
   },
 ];
 
-// Toàn bộ 152 mục (bao phủ trọn bộ 19 Thánh + 114 Chân phước Capuchin và 21 Thánh Gia đình Phan Sinh):
-// Ưu tiên xếp 59 vị có trong Lịch Capuchin 2027 trước, sau đó đến 93 vị Capuchin ngoài lịch!
+// Toàn bộ 178 mục (bao phủ 100% danh sách Thánh & Chân phước trên ofmcap.org và capuchins.org):
+// Ưu tiên xếp 59 vị có trong Lịch Capuchin 2027 trước, sau đó đến 119 vị Capuchin ngoài lịch!
 export const CAPUCHIN_SAINTS = [...CALENDAR_SAINTS, ...EXTRA_CAPUCHIN_SAINTS];
 
 // Thứ tự 5 Vị Thánh Tiêu Biểu đúng theo bố cục Trang 3 bản in Canva
