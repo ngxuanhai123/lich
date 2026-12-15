@@ -5,6 +5,7 @@ import {
   getAutoThemeForDay,
   getQuoteForDay,
 } from './data/content.js';
+import { CAPUCHIN_SAINTS, FEATURED_SAINTS, SAINTS_BY_ISO } from './data/saints.js';
 import {
   extractDailyLinksFromHome,
   parseDailyArticleHtml,
@@ -260,6 +261,9 @@ const state = {
   loichuaIso: null,
   loichuaTab: 'all',        // 'all' | 'readings' | 'gospel' | 'reflections'
   loichuaRefreshing: false,
+  saintsFilter: 'all',      // 'all' | 'ofmcap' | 'franciscan' | 'saint' | 'blessed'
+  saintsMonth: 0,           // 0 = all months
+  saintsQuery: '',
 };
 
 const els = {
@@ -594,6 +598,7 @@ function renderDailyView() {
         <ul class="cap-list">
           ${flags.capItems.map((item) => `<li class="cap-item"><span class="cap-star" aria-hidden="true">✦</span><span>${esc(item)}</span></li>`).join('')}
         </ul>
+        ${buildDailySaintsStripHtml(d.iso)}
       </section>
     `;
   }
@@ -811,6 +816,7 @@ function renderDailyView() {
   els.stage.querySelectorAll('[data-pick-iso]').forEach((btn) => {
     btn.addEventListener('click', () => selectDayByIso(btn.dataset.pickIso, { direction: 'auto' }));
   });
+  bindSaintOpeners(els.stage);
 
   bindLoiChuaInlineEvents(d.iso);
   bindTouchSwipe(document.getElementById('swipeSurface'));
@@ -1703,23 +1709,7 @@ function renderAboutView() {
     )
     .join('');
 
-  const saintsHtml = ORDER_INFO.saints
-    .map(
-      (s) => `
-      <article class="saint-card">
-        <div class="saint-top">
-          <h3 class="saint-name">${esc(s.name)}</h3>
-          <span class="saint-years">${esc(s.years)}</span>
-        </div>
-        <div class="saint-role">${esc(s.role)}</div>
-        <p class="saint-bio">${esc(s.bio)}</p>
-        <button type="button" class="saint-jump-btn" data-jump-saint="${s.feastIso}">
-          ✦ Xem ngày lễ (${esc(s.feastDate)}/2027) →
-        </button>
-      </article>
-    `,
-    )
-    .join('');
+  const saintsSectionHtml = buildSaintsSectionHtml();
 
   els.stage.innerHTML = `
     <div class="about-shell">
@@ -1752,13 +1742,7 @@ function renderAboutView() {
         </button>
       </section>
 
-      <section class="saints-section" aria-label="Các vị Thánh tiêu biểu của Dòng Capuchin">
-        <h2>Các vị Thánh tiêu biểu của Dòng</h2>
-        <p class="saints-intro">${esc(ORDER_INFO.saintsIntro)}</p>
-        <div class="saints-grid">
-          ${saintsHtml}
-        </div>
-      </section>
+      ${saintsSectionHtml}
 
       <section class="contact-card" aria-label="Thông tin liên hệ cộng đoàn">
         <h2>${esc(ORDER_INFO.community)} — Liên hệ</h2>
@@ -1790,6 +1774,314 @@ function renderAboutView() {
       selectDayByIso(btn.dataset.jumpSaint, { switchToDaily: true, direction: 'none' });
     });
   });
+  bindSaintsDirectoryEvents();
+}
+
+/* ============================================================================
+   9B. Capuchin Saints Gallery (59 Saints & Blesseds with Portraits)
+   ============================================================================ */
+
+const SAINT_BRANCH_LABEL = {
+  ofmcap: 'OFMCap',
+  franciscan: 'Gia đình Phan Sinh',
+};
+
+function getSaintRankCls(rank) {
+  if (rank === 'Lễ trọng') return 'is-solemn';
+  if (rank === 'Lễ kính') return 'is-kinh';
+  if (rank === 'Lễ nhớ buộc') return 'is-oblig';
+  return 'is-mem';
+}
+
+function getSaintById(id) {
+  return CAPUCHIN_SAINTS.find((s) => s.id === id);
+}
+
+function buildSaintPortraitImg(s, cls, { lazy = true, width = 400, height = 500 } = {}) {
+  return `<img src="${s.image}" alt="Chân dung ${esc(s.name)}" class="${cls}" width="${width}" height="${height}" ${lazy ? 'loading="lazy"' : ''} decoding="async">`;
+}
+
+function buildFeaturedSaintCardHtml(s, vertical) {
+  return `
+    <article class="featured-saint-card ${vertical ? 'is-vertical' : ''}">
+      <button type="button" class="saint-portrait-frame" data-open-saint="${s.id}" aria-label="Xem tiểu sử ${esc(s.name)}">
+        ${buildSaintPortraitImg(s, 'saint-portrait-img')}
+      </button>
+      <div class="featured-saint-body">
+        <div class="saint-top">
+          <h3 class="saint-name"><button type="button" class="saint-name-btn" data-open-saint="${s.id}">${esc(s.name)}</button></h3>
+          <span class="saint-years">${esc(s.years)}</span>
+        </div>
+        <div class="saint-role">${esc(s.role)}</div>
+        <p class="saint-bio">${esc(s.bio)}</p>
+        <div class="saint-card-actions">
+          <button type="button" class="saint-jump-btn" data-jump-saint="${s.feastIso}">✦ Lễ ${esc(s.feastDate)} • ${esc(s.liturgicalRank)} →</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function buildSaintDirCardHtml(s) {
+  return `
+    <article class="saint-card saint-dir-card" data-saint-card="${s.id}">
+      <button type="button" class="saint-card-media" data-open-saint="${s.id}" aria-label="Xem tiểu sử ${esc(s.name)}">
+        ${buildSaintPortraitImg(s, '', { width: 500, height: 400 })}
+        <span class="saint-feast-pill">${esc(s.feastDate)}</span>
+        <span class="saint-rank-pill ${getSaintRankCls(s.liturgicalRank)}">${esc(s.liturgicalRank)}</span>
+        ${s.featured ? '<span class="saint-featured-ribbon">✦ Thánh tiêu biểu</span>' : ''}
+      </button>
+      <div class="saint-card-content">
+        <div class="saint-top">
+          <h3 class="saint-name"><button type="button" class="saint-name-btn" data-open-saint="${s.id}">${esc(s.name)}</button></h3>
+          <span class="saint-years">${esc(s.years)}</span>
+        </div>
+        <div class="saint-role">${esc(s.role)}</div>
+        <p class="saint-bio saint-bio-clamp">${esc(s.bio)}</p>
+        <div class="saint-card-actions">
+          <button type="button" class="saint-jump-btn" data-jump-saint="${s.feastIso}">📅 Ngày ${esc(s.feastDate)} →</button>
+          <button type="button" class="saint-detail-link" data-open-saint="${s.id}">Xem tiểu sử ↗</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function getFilteredSaints() {
+  const q = normalizeVi(state.saintsQuery);
+  return CAPUCHIN_SAINTS.filter((s) => {
+    if (state.saintsFilter === 'ofmcap' && s.branch !== 'ofmcap') return false;
+    if (state.saintsFilter === 'franciscan' && s.branch !== 'franciscan') return false;
+    if (state.saintsFilter === 'saint' && s.titleRank !== 'Thánh') return false;
+    if (state.saintsFilter === 'blessed' && s.titleRank !== 'Chân phước') return false;
+    if (state.saintsMonth && s.month !== state.saintsMonth) return false;
+    if (q) {
+      const hay = normalizeVi(`${s.name} ${s.role} ${s.feastDate} ${s.years} ${s.bio} ${s.titleRank} ${s.liturgicalRank}`);
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function buildSaintsGridInnerHtml() {
+  const list = getFilteredSaints();
+  if (!list.length) {
+    return '<p class="muted" style="grid-column:1/-1;text-align:center;padding:24px">Không tìm thấy vị Thánh phù hợp.</p>';
+  }
+  return list.map(buildSaintDirCardHtml).join('');
+}
+
+function buildSaintsSectionHtml() {
+  const [f1, f2, ...fRest] = FEATURED_SAINTS;
+  const monthsWithSaints = new Set(CAPUCHIN_SAINTS.map((s) => s.month));
+  const saintCount = CAPUCHIN_SAINTS.filter((s) => s.titleRank === 'Thánh').length;
+  const blessedCount = CAPUCHIN_SAINTS.length - saintCount;
+  const ofmcapCount = CAPUCHIN_SAINTS.filter((s) => s.branch === 'ofmcap').length;
+  const franciscanCount = CAPUCHIN_SAINTS.length - ofmcapCount;
+
+  const filterChips = [
+    { id: 'all', label: `Tất cả (${CAPUCHIN_SAINTS.length})` },
+    { id: 'ofmcap', label: `✦ Dòng Capuchin • OFMCap (${ofmcapCount})` },
+    { id: 'franciscan', label: `Gia đình Phan Sinh (${franciscanCount})` },
+    { id: 'saint', label: `Các Thánh (${saintCount})` },
+    { id: 'blessed', label: `Các Chân phước (${blessedCount})` },
+  ]
+    .map(
+      (c) => `<button type="button" class="chip ${state.saintsFilter === c.id ? 'is-active' : ''}" data-saints-filter="${c.id}">${c.label}</button>`,
+    )
+    .join('');
+
+  const monthPills = [
+    `<button type="button" class="s-month-btn ${state.saintsMonth === 0 ? 'is-active' : ''}" data-saints-month="0">Cả năm</button>`,
+    ...Array.from({ length: 12 }, (_, i) => {
+      const m = i + 1;
+      const has = monthsWithSaints.has(m);
+      return `<button type="button" class="s-month-btn ${state.saintsMonth === m ? 'is-active' : ''}" data-saints-month="${m}" ${has ? '' : 'disabled'}>T${m}</button>`;
+    }),
+  ].join('');
+
+  return `
+    <section class="saints-section" aria-label="Các vị Thánh tiêu biểu của Dòng Capuchin">
+      <div class="saints-head-row">
+        <div>
+          <h2>Các vị Thánh tiêu biểu của Dòng</h2>
+          <p class="saints-intro">${esc(ORDER_INFO.saintsIntro)}</p>
+        </div>
+        <span class="saints-count-pill">✦ ${CAPUCHIN_SAINTS.length} vị • ${saintCount} Thánh • ${blessedCount} Chân phước</span>
+      </div>
+
+      <div class="featured-saints-wrap">
+        <div class="saints-subhead">
+          <h3>✦ 5 Vị Thánh tiêu biểu</h3>
+          <span class="saints-subhead-note">Theo bản in Lịch Capuchin 2027</span>
+        </div>
+        <div class="featured-saints-top2">
+          ${[f1, f2].filter(Boolean).map((s) => buildFeaturedSaintCardHtml(s, false)).join('')}
+        </div>
+        <div class="featured-saints-bottom3">
+          ${fRest.map((s) => buildFeaturedSaintCardHtml(s, true)).join('')}
+        </div>
+      </div>
+
+      <div class="saints-subhead">
+        <h3>📿 Các Thánh & Chân phước trong Lịch Capuchin</h3>
+        <span class="saints-subhead-note" id="saintsResultCount">${getFilteredSaints().length} vị</span>
+      </div>
+
+      <div class="saints-toolbar">
+        <div class="saints-search-row">
+          <label class="saints-search-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16.2 16.2 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input type="search" id="saintsSearchInput" placeholder="Tìm tên Thánh, ngày lễ, tu huynh, tử đạo..." value="${esc(state.saintsQuery)}" autocomplete="off" aria-label="Tìm vị Thánh">
+          </label>
+        </div>
+        <div class="filter-chips" role="group" aria-label="Lọc nhóm Thánh">
+          ${filterChips}
+        </div>
+        <div class="saints-month-pills" role="group" aria-label="Lọc theo tháng">
+          ${monthPills}
+        </div>
+      </div>
+
+      <div class="saints-grid" id="saintsGrid">
+        ${buildSaintsGridInnerHtml()}
+      </div>
+    </section>
+  `;
+}
+
+function refreshSaintsGrid() {
+  const grid = document.getElementById('saintsGrid');
+  if (!grid) return;
+  grid.innerHTML = buildSaintsGridInnerHtml();
+  const countEl = document.getElementById('saintsResultCount');
+  if (countEl) countEl.textContent = `${getFilteredSaints().length} vị`;
+  document.querySelectorAll('[data-saints-filter]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.saintsFilter === state.saintsFilter);
+  });
+  document.querySelectorAll('[data-saints-month]').forEach((b) => {
+    b.classList.toggle('is-active', Number(b.dataset.saintsMonth) === state.saintsMonth);
+  });
+  bindSaintGridActions(grid);
+}
+
+function bindSaintGridActions(root) {
+  bindSaintOpeners(root);
+  root.querySelectorAll('[data-jump-saint]').forEach((btn) => {
+    if (btn.dataset.boundJump) return;
+    btn.dataset.boundJump = '1';
+    btn.addEventListener('click', () => {
+      selectDayByIso(btn.dataset.jumpSaint, { switchToDaily: true, direction: 'none' });
+    });
+  });
+}
+
+function bindSaintOpeners(root) {
+  root.querySelectorAll('[data-open-saint]').forEach((btn) => {
+    if (btn.dataset.boundSaint) return;
+    btn.dataset.boundSaint = '1';
+    btn.addEventListener('click', () => openSaintDialog(btn.dataset.openSaint));
+  });
+}
+
+function bindSaintsDirectoryEvents() {
+  bindSaintOpeners(els.stage);
+  const input = document.getElementById('saintsSearchInput');
+  input?.addEventListener('input', (e) => {
+    state.saintsQuery = e.target.value;
+    refreshSaintsGrid();
+  });
+  els.stage.querySelectorAll('[data-saints-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.saintsFilter = btn.dataset.saintsFilter;
+      refreshSaintsGrid();
+    });
+  });
+  els.stage.querySelectorAll('[data-saints-month]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.saintsMonth = Number(btn.dataset.saintsMonth);
+      refreshSaintsGrid();
+    });
+  });
+  const grid = document.getElementById('saintsGrid');
+  if (grid) {
+    grid.querySelectorAll('[data-jump-saint]').forEach((b) => { b.dataset.boundJump = '1'; });
+  }
+}
+
+function buildDailySaintsStripHtml(iso) {
+  const saints = SAINTS_BY_ISO[iso];
+  if (!saints || !saints.length) return '';
+  return `
+    <div class="daily-saints-strip">
+      ${saints
+        .map(
+          (s) => `
+        <button type="button" class="daily-saint-chip" data-open-saint="${s.id}" aria-label="Xem tiểu sử ${esc(s.name)}">
+          ${buildSaintPortraitImg(s, 'daily-saint-avatar', { width: 96, height: 96 })}
+          <span class="daily-saint-meta">
+            <strong>${esc(s.name)}</strong>
+            <span>${esc(s.years)} • Xem tiểu sử ↗</span>
+          </span>
+        </button>`,
+        )
+        .join('')}
+    </div>
+  `;
+}
+
+function openSaintDialog(id) {
+  const s = getSaintById(id);
+  const dlg = document.getElementById('saintDialog');
+  const body = document.getElementById('saintDialogBody');
+  if (!s || !dlg || !body) return;
+  body.innerHTML = `
+    <div class="dialog-header">
+      <div>
+        <h2 id="saintDialogTitle">${esc(s.name)}</h2>
+        <p class="dialog-sub">${esc(s.role)}</p>
+      </div>
+      <button type="button" class="dialog-close" data-close-saint aria-label="Đóng">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="saint-modal-body">
+      <div class="saint-modal-hero">
+        ${buildSaintPortraitImg(s, 'saint-modal-portrait', { lazy: false })}
+        <div class="saint-modal-info">
+          <div class="saint-modal-badges">
+            <span class="rank-badge badge-cap">${esc(s.titleRank)}</span>
+            <span class="rank-badge ${s.liturgicalRank === 'Lễ trọng' ? 'badge-red' : s.liturgicalRank === 'Lễ kính' ? 'badge-kinh' : s.liturgicalRank === 'Lễ nhớ buộc' ? 'badge-blue' : ''}">${esc(s.liturgicalRank)}</span>
+            <span class="rank-badge">${esc(SAINT_BRANCH_LABEL[s.branch] || '')}</span>
+          </div>
+          <div class="saint-years" style="font-size:0.92rem">🕊️ ${esc(s.years)}</div>
+          <div class="saint-role" style="font-size:0.9rem">📅 Ngày lễ: ${esc(s.feastDate)}</div>
+        </div>
+      </div>
+      <p class="saint-modal-bio">${esc(s.bio)}</p>
+      <div class="saint-modal-actions">
+        <button type="button" class="btn-nav-day" data-saint-lc="${s.feastIso}">📖 Lời Chúa ngày ${esc(s.feastDate)}</button>
+        <button type="button" class="btn-nav-day btn-today" data-saint-goto="${s.feastIso}">📅 Mở tờ lịch ngày ${esc(s.feastDate)} →</button>
+      </div>
+    </div>
+  `;
+  body.querySelector('[data-close-saint]')?.addEventListener('click', () => closeTopLayer(dlg));
+  body.querySelector('[data-saint-lc]')?.addEventListener('click', async (e) => {
+    const iso = e.currentTarget.dataset.saintLc;
+    await closeTopLayer(dlg);
+    state.selectedIso = iso;
+    state.selectedYearMonth = iso.slice(0, 7);
+    state.loichuaIso = iso;
+    state.loichuaTab = 'all';
+    switchView('loichua');
+  });
+  body.querySelector('[data-saint-goto]')?.addEventListener('click', async (e) => {
+    const iso = e.currentTarget.dataset.saintGoto;
+    await closeTopLayer(dlg);
+    selectDayByIso(iso, { switchToDaily: true, direction: 'none' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  if (!dlg.open) dlg.showModal();
 }
 
 /* ============================================================================
@@ -1950,6 +2242,8 @@ function wireGlobalEvents() {
 
   setupModalDialog(els.searchDialog);
   setupModalDialog(els.settingsDialog);
+  const saintDlg = document.getElementById('saintDialog');
+  if (saintDlg) setupModalDialog(saintDlg);
 
   document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2008,7 +2302,7 @@ function wireGlobalEvents() {
 
   // Keyboard navigation
   window.addEventListener('keydown', (e) => {
-    if (els.searchDialog.open || els.settingsDialog.open) return;
+    if (els.searchDialog.open || els.settingsDialog.open || document.getElementById('saintDialog')?.open) return;
     if (e.target.matches('input, textarea, select')) return;
 
     if (e.key === '/') {
