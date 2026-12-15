@@ -46,6 +46,25 @@ function getVietnamTodayIso() {
   }).format(new Date());
 }
 
+function updateMonthlyBundleIf2027(parsed) {
+  if (!parsed?.dateIso?.startsWith('2027-')) return;
+  const monthKey = parsed.dateIso.slice(0, 7); // 2027-MM
+  const bundlePath = path.join(OUT_DIR, `${monthKey}.json`);
+  let bundle = {};
+  if (fs.existsSync(bundlePath)) {
+    try {
+      bundle = JSON.parse(fs.readFileSync(bundlePath, 'utf8'));
+    } catch {}
+  }
+  bundle[parsed.dateIso] = {
+    ...parsed,
+    sourceDateIso: parsed.dateIso,
+    isExactYear: true,
+  };
+  fs.writeFileSync(bundlePath, JSON.stringify(bundle), 'utf8');
+  console.log(`  Updated exact 2027 entry inside ${monthKey}.json`);
+}
+
 async function main() {
   console.log('Fetching homepage:', HOME_URL);
   const homeHtml = await fetchHtml(HOME_URL);
@@ -53,7 +72,7 @@ async function main() {
   console.log(`Discovered ${discovered.length} daily reading links on homepage.`);
 
   const todayIso = getVietnamTodayIso();
-  const toProcess = discovered.slice(0, 7); // Latest 7 days (includes tomorrow + today + recent days)
+  const toProcess = discovered.slice(0, 7);
 
   let syncedCount = 0;
   for (const item of toProcess) {
@@ -78,6 +97,7 @@ async function main() {
       }
 
       fs.writeFileSync(outPath, JSON.stringify(parsed, null, 2), 'utf8');
+      updateMonthlyBundleIf2027(parsed);
       syncedCount += 1;
       console.log(
         `  OK ${item.dateIso}: ${parsed.readings.length} readings, gospel=${Boolean(parsed.gospel)}, reflections=${parsed.reflections.length}`,
@@ -88,7 +108,7 @@ async function main() {
     }
   }
 
-  // Rebuild manifest data/loichua/latest.json from all archived YYYY-MM-DD.json files
+  // Rebuild manifest data/loichua/latest.json
   const files = fs
     .readdirSync(OUT_DIR)
     .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
@@ -108,7 +128,6 @@ async function main() {
       leadQuote: doc.leadQuote,
       reflectionCount: doc.reflections?.length || 0,
     });
-    // Embed top 3 latest dates directly in latest.json for instant zero-lag loading
     if (i < 3) {
       featured[doc.dateIso] = doc;
     }
@@ -119,12 +138,13 @@ async function main() {
     vietnamTodayIso: todayIso,
     source: HOME_URL,
     totalArchived: available.length,
+    hasFull2027Bundles: fs.existsSync(path.join(OUT_DIR, '2027-01.json')),
     available,
     featured,
   };
 
   fs.writeFileSync(path.join(OUT_DIR, 'latest.json'), JSON.stringify(latestManifest, null, 2), 'utf8');
-  console.log(`Done! Synced ${syncedCount} file(s). Total archived dates: ${available.length}.`);
+  console.log(`Done! Synced ${syncedCount} file(s). Total live-synced dates: ${available.length}.`);
 }
 
 main().catch((err) => {

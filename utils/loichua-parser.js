@@ -110,13 +110,17 @@ function htmlToCleanLines(blockHtml) {
   return lines;
 }
 
-function classifyHeading(line) {
-  if (/^BÀI ĐỌC\s*(I|1)\b/i.test(line)) return { kind: 'reading', key: 'bd1' };
-  if (/^ĐÁP CA\b/i.test(line)) return { kind: 'reading', key: 'dapca' };
-  if (/^BÀI ĐỌC\s*(II|2)\b/i.test(line)) return { kind: 'reading', key: 'bd2' };
-  if (/^(TUNG HÔ TIN MỪNG|ALLELUIA|CÂU XƯỚNG TRƯỚC TIN MỪNG)\b/i.test(line)) return { kind: 'reading', key: 'alleluia' };
-  if (/^(TIN MỪNG|PHÚC ÂM)\s*[:–-]/i.test(line) || /^(TIN MỪNG|PHÚC ÂM)$/i.test(line)) return { kind: 'gospel', key: 'gospel' };
-  if (/^(\d+\.\s*)?SUY NIỆM\b/i.test(line) && line.length < 160) return { kind: 'reflection', key: 'reflection' };
+function classifyHeading(line, { inReflections, hasGospel }) {
+  if (/^(\d+\.\s*)?SUY NIỆM\b/i.test(line) && line.length < 150) {
+    return { kind: 'reflection', key: 'reflection' };
+  }
+  // Never re-classify commentary prose inside reflections as Scripture readings/Gospel
+  if (inReflections || line.length >= 95) return null;
+
+  if (/^BÀI ĐỌC\s*(I{1,2}|1|2)\s*($|[:–-])/i.test(line)) return { kind: 'reading', key: 'bd' };
+  if (/^ĐÁP CA\s*($|[:–-])/i.test(line)) return { kind: 'reading', key: 'dapca' };
+  if (/^(TUNG HÔ TIN MỪNG|ALLELUIA|CÂU XƯỚNG TRƯỚC TIN MỪNG)\s*($|[:–-])/i.test(line)) return { kind: 'reading', key: 'alleluia' };
+  if (!hasGospel && /^(TIN MỪNG|PHÚC ÂM)\s*($|[:–-])/i.test(line)) return { kind: 'gospel', key: 'gospel' };
   return null;
 }
 
@@ -139,7 +143,10 @@ export function parseDailyArticleHtml(html, { dateIso, sourceUrl }) {
   let currentBucket = null; // { kind, heading, paragraphs }
 
   for (const line of lines) {
-    const cls = classifyHeading(line);
+    const cls = classifyHeading(line, {
+      inReflections: reflections.length > 0,
+      hasGospel: Boolean(gospel),
+    });
     if (cls) {
       const section = { heading: line, paragraphs: [] };
       if (cls.kind === 'reading') {

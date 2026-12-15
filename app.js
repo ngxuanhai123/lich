@@ -254,6 +254,8 @@ const state = {
   textScale: 'normal',      // 'normal' | 'large' | 'xlarge'
   loichuaManifest: null,
   loichuaCache: new Map(),
+  loadedLoiChuaMonths: new Set(),
+  loadingLoiChuaMonths: new Map(),
   loichuaIso: null,
   loichuaTab: 'all',        // 'all' | 'readings' | 'gospel' | 'reflections'
   loichuaRefreshing: false,
@@ -443,6 +445,7 @@ function selectDayByIso(iso, { switchToDaily = false, direction = 'none' } = {})
   navigateWithTransition(() => {
     state.selectedIso = iso;
     state.selectedMonth = target.month;
+    state.loichuaIso = iso;
     if (switchToDaily) state.view = 'daily';
     render();
   }, dir);
@@ -872,12 +875,50 @@ function getPreferredLoiChuaIso() {
 function hasArchivedLoiChua(iso) {
   if (!iso) return false;
   if (state.loichuaCache.has(iso)) return true;
+  if (iso.startsWith('2027-') && state.byIso.has(iso)) return true;
   return Boolean(state.loichuaManifest?.available?.some((a) => a.dateIso === iso));
+}
+
+async function loadLoiChuaMonthBundle(monthKey) {
+  if (state.loadedLoiChuaMonths.has(monthKey)) return;
+  if (state.loadingLoiChuaMonths.has(monthKey)) {
+    return state.loadingLoiChuaMonths.get(monthKey);
+  }
+  const p = (async () => {
+    try {
+      const resp = await fetch(`./data/loichua/${monthKey}.json`);
+      if (!resp.ok) return;
+      const bundle = await resp.json();
+      for (const [iso, doc] of Object.entries(bundle)) {
+        // Do not overwrite an already-loaded exact-year reading with a cycle-mapped one
+        const existing = state.loichuaCache.get(iso);
+        if (!existing || (!existing.isExactYear && doc.isExactYear)) {
+          state.loichuaCache.set(iso, doc);
+        }
+      }
+      state.loadedLoiChuaMonths.add(monthKey);
+    } catch {
+      // Ignore network errors gracefully
+    } finally {
+      state.loadingLoiChuaMonths.delete(monthKey);
+    }
+  })();
+  state.loadingLoiChuaMonths.set(monthKey, p);
+  return p;
 }
 
 async function ensureLoiChuaDoc(iso) {
   if (!iso) return null;
   if (state.loichuaCache.has(iso)) return state.loichuaCache.get(iso);
+
+  // 1. For any 2027 date, load its monthly bundle (2027-01.json .. 2027-12.json)
+  if (/^2027-\d{2}-\d{2}$/.test(iso)) {
+    const monthKey = iso.slice(0, 7);
+    await loadLoiChuaMonthBundle(monthKey);
+    if (state.loichuaCache.has(iso)) return state.loichuaCache.get(iso);
+  }
+
+  // 2. Fallback to individual YYYY-MM-DD.json file (e.g. live-synced 2026 or exact 2027 file)
   try {
     const resp = await fetch(`./data/loichua/${iso}.json`);
     if (!resp.ok) return null;
@@ -971,23 +1012,14 @@ function hydrateLoiChuaManifest(manifest) {
   state.loichuaManifest = manifest;
   if (manifest.featured) {
     for (const [iso, doc] of Object.entries(manifest.featured)) {
-      state.loichuaCache.set(iso, doc);
+      state.loichuaCache.set(iso, { ...doc, isExactYear: true });
     }
-  }
-  if (!state.loichuaIso) {
-    state.loichuaIso = getPreferredLoiChuaIso();
   }
 }
 
 function buildGospelJumpButtonHtml(selectedIso) {
-  if (hasArchivedLoiChua(selectedIso)) {
-    return `<button type="button" class="btn-read-word" data-open-loichua="${selectedIso}">📖 Đọc trọn bài &amp; suy niệm</button>`;
-  }
-  const latestIso = getPreferredLoiChuaIso();
-  if (latestIso) {
-    return `<button type="button" class="btn-read-word" data-open-loichua="${latestIso}">📖 Lời Chúa hôm nay (${formatIsoVi(latestIso).slice(0, 5)}) →</button>`;
-  }
-  return `<a class="btn-read-word" href="https://loichuahomnay.vn/" target="_blank" rel="noopener noreferrer">📖 Mở loichuahomnay.vn ↗</a>`;
+  const shortDate = formatIsoVi(selectedIso).slice(0, 5);
+  return `<button type="button" class="btn-read-word" data-open-loichua="${selectedIso}" data-loichua-tab="all">📖 Đọc trọn bài ngày ${shortDate} →</button>`;
 }
 
 function renderScriptureParagraph(p) {
@@ -1040,58 +1072,95 @@ function renderScriptureSectionsHtml(doc, tab = 'all') {
   return blocks.join('');
 }
 
-function buildInlineLoiChuaSectionHtml(selectedIso) {
-  const isExact = hasArchivedLoiChua(selectedIso);
-  const targetIso = isExact ? selectedIso : getPreferredLoiChuaIso();
-  if (!targetIso) return '';
-
-  const meta = state.loichuaManifest?.available?.find((a) => a.dateIso === targetIso);
-  const cachedDoc = state.loichuaCache.get(targetIso);
-  const title = cachedDoc?.shortTitle || meta?.shortTitle || `Lời Chúa ngày ${formatIsoVi(targetIso)}`;
-  const quote = cachedDoc?.leadQuote || meta?.leadQuote || '';
-  const reflCount = cachedDoc?.reflections?.length ?? meta?.reflectionCount ?? 0;
-
-  const badgeText = isExact
-    ? `Lời Chúa ngày ${formatIsoVi(targetIso)} • Tự động từ loichuahomnay.vn`
-    : `Lời Chúa hôm nay (${formatIsoVi(targetIso)}) • Tự động từ loichuahomnay.vn`;
-
-  const noteHtml = !isExact
-    ? `<p class="muted" style="font-size:0.82rem">Bài đọc chi tiết ngày ${formatIsoVi(selectedIso)} sẽ được tự động đồng bộ khi đến ngày. Dưới đây là Lời Chúa hôm nay mới nhất:</p>`
-    : '';
-
-  return `
-    <section class="loichua-inline-card" aria-label="Lời Chúa hôm nay từ loichuahomnay.vn">
+function buildInlineLoiChuaCardInnerHtml(selectedIso, cachedDoc) {
+  const calDay = state.byIso.get(selectedIso);
+  if (!cachedDoc) {
+    return `
       <div class="loichua-inline-head">
         <div>
-          <span class="loichua-source-badge">📖 ${esc(badgeText)}</span>
-          <h2 class="loichua-inline-title">${esc(title)}</h2>
-        </div>
-        <div class="sheet-btn-row">
-          <button type="button" class="btn-nav-day btn-today" data-open-loichua="${targetIso}" data-loichua-tab="all">
-            Đọc trọn bài &amp; Suy niệm →
-          </button>
+          <span class="loichua-source-badge">📖 Lời Chúa ngày ${formatIsoVi(selectedIso)} • loichuahomnay.vn</span>
+          <h2 class="loichua-inline-title">Đang tải Bài Đọc, Tin Mừng &amp; Suy Niệm ngày ${formatIsoVi(selectedIso)}...</h2>
         </div>
       </div>
-      ${noteHtml}
-      ${quote ? `<blockquote class="loichua-lead-quote">${esc(quote)}</blockquote>` : ''}
-      <div class="filter-chips">
-        <button type="button" class="chip" data-open-loichua="${targetIso}" data-loichua-tab="readings">Bài Đọc &amp; Đáp Ca</button>
-        <button type="button" class="chip" data-open-loichua="${targetIso}" data-loichua-tab="gospel">📖 Tin Mừng</button>
-        ${reflCount ? `<button type="button" class="chip" data-open-loichua="${targetIso}" data-loichua-tab="reflections">✨ Suy Niệm (${reflCount} bài)</button>` : ''}
-        <a class="chip" href="${esc(cachedDoc?.sourceUrl || meta?.sourceUrl || 'https://loichuahomnay.vn/')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Nguồn loichuahomnay.vn ↗</a>
+    `;
+  }
+
+  const title = calDay?.feast
+    ? `${calDay.feast}${calDay.gospel ? ` (${calDay.gospel})` : ''}`
+    : (cachedDoc.shortTitle || cachedDoc.title || `Lời Chúa ngày ${formatIsoVi(selectedIso)}`);
+  const quote = cachedDoc.leadQuote || '';
+  const readingCount = cachedDoc.readings?.length || 0;
+  const reflCount = cachedDoc.reflections?.length || 0;
+  const badgeText = cachedDoc.isExactYear
+    ? `Lời Chúa ngày ${formatIsoVi(selectedIso)} • Đồng bộ trực tiếp từ loichuahomnay.vn`
+    : `Lời Chúa ngày ${formatIsoVi(selectedIso)} • Đúng bài đọc Phụng vụ (loichuahomnay.vn)`;
+
+  return `
+    <div class="loichua-inline-head">
+      <div>
+        <span class="loichua-source-badge">📖 ${esc(badgeText)}</span>
+        <h2 class="loichua-inline-title">${esc(title)}</h2>
       </div>
+      <div class="sheet-btn-row">
+        <button type="button" class="btn-nav-day btn-today" data-open-loichua="${selectedIso}" data-loichua-tab="all">
+          Đọc trọn bài &amp; Suy niệm →
+        </button>
+      </div>
+    </div>
+    ${quote ? `<blockquote class="loichua-lead-quote">${esc(quote)}</blockquote>` : ''}
+    <div class="filter-chips">
+      <button type="button" class="chip" data-open-loichua="${selectedIso}" data-loichua-tab="readings">Bài Đọc &amp; Đáp Ca${readingCount ? ` (${readingCount})` : ''}</button>
+      <button type="button" class="chip" data-open-loichua="${selectedIso}" data-loichua-tab="gospel">📖 Tin Mừng</button>
+      ${reflCount ? `<button type="button" class="chip" data-open-loichua="${selectedIso}" data-loichua-tab="reflections">✨ Suy Niệm (${reflCount} bài)</button>` : ''}
+      <a class="chip" href="${esc(cachedDoc.sourceUrl || 'https://loichuahomnay.vn/')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Nguồn loichuahomnay.vn ↗</a>
+    </div>
+  `;
+}
+
+function buildInlineLoiChuaSectionHtml(selectedIso) {
+  const cachedDoc = state.loichuaCache.get(selectedIso) || null;
+  return `
+    <section class="loichua-inline-card" id="inlineLoiChuaSlot" data-lc-iso="${selectedIso}" aria-label="Lời Chúa ngày ${formatIsoVi(selectedIso)} từ loichuahomnay.vn">
+      ${buildInlineLoiChuaCardInnerHtml(selectedIso, cachedDoc)}
     </section>
   `;
 }
 
-function bindLoiChuaInlineEvents() {
-  els.stage.querySelectorAll('[data-open-loichua]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.loichuaIso = btn.dataset.openLoichua;
-      state.loichuaTab = btn.dataset.loichuaTab || 'all';
-      switchView('loichua');
+function bindLoiChuaInlineEvents(selectedIso) {
+  const attachClicks = (container) => {
+    container.querySelectorAll('[data-open-loichua]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.loichuaIso = btn.dataset.openLoichua;
+        state.loichuaTab = btn.dataset.loichuaTab || 'all';
+        switchView('loichua');
+      });
     });
-  });
+  };
+
+  attachClicks(els.stage);
+
+  // If this selected date's monthly bundle isn't loaded yet, load it asynchronously and hydrate ONLY this exact date's slot!
+  if (selectedIso && !state.loichuaCache.has(selectedIso)) {
+    ensureLoiChuaDoc(selectedIso).then((doc) => {
+      if (state.view !== 'daily' || state.selectedIso !== selectedIso) return;
+      const slot = document.getElementById('inlineLoiChuaSlot');
+      if (!slot || slot.dataset.lcIso !== selectedIso) return;
+      if (doc) {
+        slot.innerHTML = buildInlineLoiChuaCardInnerHtml(selectedIso, doc);
+        attachClicks(slot);
+      } else {
+        slot.innerHTML = `
+          <div class="loichua-inline-head">
+            <div>
+              <span class="loichua-source-badge">📖 Lời Chúa ngày ${formatIsoVi(selectedIso)}</span>
+              <p class="muted" style="margin-top:6px">Chưa tải được bài đọc chi tiết cho ngày này. Bạn có thể mở trực tiếp trang nguồn bên dưới.</p>
+            </div>
+            <a class="btn-nav-day btn-today" href="https://loichuahomnay.vn/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Mở loichuahomnay.vn ↗</a>
+          </div>
+        `;
+      }
+    });
+  }
 }
 
 async function copyLoiChuaDoc(doc) {
@@ -1113,29 +1182,32 @@ async function copyLoiChuaDoc(doc) {
 }
 
 async function renderLoiChuaView() {
-  const curCalDay = state.byIso.get(state.selectedIso) || state.days[0];
-  applyActiveTheme(curCalDay);
+  // Always follow the currently selected calendar date unless explicitly viewing a live 2026 date
+  const targetIso = state.loichuaIso || state.selectedIso;
+  const calDay = state.byIso.get(targetIso) || state.byIso.get(state.selectedIso) || state.days[0];
+  applyActiveTheme(calDay);
 
-  const avail = state.loichuaManifest?.available || [];
-  if (!state.loichuaIso || (!state.loichuaCache.has(state.loichuaIso) && !avail.some((a) => a.dateIso === state.loichuaIso))) {
-    state.loichuaIso = getPreferredLoiChuaIso();
+  let doc = state.loichuaCache.get(targetIso);
+  if (!doc) {
+    els.stage.innerHTML = `<div class="loading-shell"><div class="loading-spinner" aria-hidden="true"></div><p>Đang tải Lời Chúa ngày ${formatIsoVi(targetIso)}...</p></div>`;
+    doc = await ensureLoiChuaDoc(targetIso);
+    if (state.view !== 'loichua' || (state.loichuaIso || state.selectedIso) !== targetIso) return;
   }
 
-  const targetIso = state.loichuaIso;
-  if (!targetIso) {
+  if (!doc) {
     els.stage.innerHTML = `
       <div class="loichua-shell">
         <section class="loichua-hero-card">
           <div class="loichua-hero-top">
             <span class="loichua-kicker">Nguồn: loichuahomnay.vn</span>
-            <h1>Lời Chúa Hôm Nay</h1>
+            <h1>Lời Chúa ngày ${formatIsoVi(targetIso)}</h1>
             <div class="loichua-hero-actions">
-              <button type="button" class="btn-hero-light" id="refreshLoiChuaBtn">↻ Tải trực tiếp từ loichuahomnay.vn</button>
+              <button type="button" class="btn-hero-light" id="refreshLoiChuaBtn">↻ Thử tải lại</button>
               <a class="btn-hero-light" href="https://loichuahomnay.vn/" target="_blank" rel="noopener noreferrer">Mở trang gốc ↗</a>
             </div>
           </div>
           <div class="loichua-content-area">
-            <p class="muted">Chưa có dữ liệu Lời Chúa được đồng bộ. Nhấn “Tải trực tiếp” hoặc mở trang gốc bên trên.</p>
+            <p class="muted">Không tải được bài đọc cho ngày ${formatIsoVi(targetIso)}. Vui lòng thử lại hoặc mở trang gốc loichuahomnay.vn.</p>
           </div>
         </section>
       </div>
@@ -1144,25 +1216,29 @@ async function renderLoiChuaView() {
     return;
   }
 
-  let doc = state.loichuaCache.get(targetIso);
-  if (!doc) {
-    els.stage.innerHTML = `<div class="loading-shell"><div class="loading-spinner" aria-hidden="true"></div><p>Đang tải Lời Chúa ngày ${formatIsoVi(targetIso)}...</p></div>`;
-    doc = await ensureLoiChuaDoc(targetIso);
-    if (state.view !== 'loichua' || state.loichuaIso !== targetIso) return;
+  const todayMappedIso = getMappedToday2027Iso();
+  const realTodayIso = getVnTodayIso();
+  const idx = state.days.findIndex((x) => x.iso === targetIso);
+  const isFirstDay = idx === 0;
+  const isLastDay = idx === state.days.length - 1;
+  const is2027Date = idx !== -1;
+
+  // Build surrounding 7-day quick pills around the selected 2027 date
+  let datePillsHtml = '';
+  if (is2027Date) {
+    const start = Math.max(0, Math.min(idx - 3, state.days.length - 7));
+    datePillsHtml = state.days.slice(start, start + 7).map((sd) => {
+      const ddmm = `${String(sd.day).padStart(2, '0')}/${String(sd.month).padStart(2, '0')}`;
+      const label = sd.iso === todayMappedIso ? `Hôm nay (${ddmm})` : `${DOW_SHORT[sd.dow]} ${ddmm}`;
+      return `<button type="button" class="chip ${sd.iso === targetIso ? 'is-active' : ''}" data-pick-lc="${sd.iso}">${esc(label)}</button>`;
+    }).join('');
   }
 
-  if (!doc) {
-    showToast('Không tải được bài đọc của ngày này');
-    return;
+  // If currently still in 2026 and real today's 2026 live reading exists, add optional quick chip
+  const hasReal2026Today = realTodayIso !== todayMappedIso && state.loichuaManifest?.available?.some((a) => a.dateIso === realTodayIso);
+  if (hasReal2026Today) {
+    datePillsHtml += `<button type="button" class="chip ${targetIso === realTodayIso ? 'is-active' : ''}" data-pick-lc="${realTodayIso}">Trực tiếp ${formatIsoVi(realTodayIso)}</button>`;
   }
-
-  const todayIso = getVnTodayIso();
-  const datePillsHtml = avail.slice(0, 10).map((item) => {
-    let label = formatIsoVi(item.dateIso).slice(0, 5);
-    if (item.dateIso === todayIso) label = `Hôm nay (${label})`;
-    else if (item.dateIso > todayIso) label = `Ngày mai (${label})`;
-    return `<button type="button" class="chip ${item.dateIso === targetIso ? 'is-active' : ''}" data-pick-lc="${item.dateIso}">${esc(label)}</button>`;
-  }).join('');
 
   const reflCount = doc.reflections?.length || 0;
   const tabsHtml = [
@@ -1176,27 +1252,51 @@ async function renderLoiChuaView() {
     )
     .join('');
 
-  const updatedLabel = state.loichuaManifest?.updatedAt
-    ? new Date(state.loichuaManifest.updatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-    : '';
+  const calHeaderTitle = is2027Date && calDay?.feast
+    ? `${calDay.feast}${calDay.gospel ? ` (${calDay.gospel})` : ''}`
+    : (doc.shortTitle || doc.title);
+
+  const cycleBadge = doc.isExactYear
+    ? 'Đồng bộ trực tiếp từ loichuahomnay.vn'
+    : 'Đúng bài đọc chu kỳ Phụng vụ • loichuahomnay.vn';
 
   els.stage.innerHTML = `
     <div class="loichua-shell">
+      <div class="daily-toolbar">
+        <div class="date-nav-group">
+          <button type="button" class="btn-nav-day" id="lcPrevDayBtn" ${!is2027Date || isFirstDay ? 'disabled' : ''} aria-label="Bài đọc ngày hôm trước">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Ngày trước</span>
+          </button>
+          <button type="button" class="btn-nav-day btn-today" id="lcTodayBtn">Hôm nay (${formatIsoVi(todayMappedIso).slice(0, 5)})</button>
+          <button type="button" class="btn-nav-day" id="lcNextDayBtn" ${!is2027Date || isLastDay ? 'disabled' : ''} aria-label="Bài đọc ngày hôm sau">
+            <span>Ngày sau</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="daily-tools-right">
+          <label class="date-picker-pill" title="Chọn ngày bất kỳ để đọc Lời Chúa">
+            <span>Chọn ngày:</span>
+            <input type="date" id="lcDateInput" value="${is2027Date ? targetIso : todayMappedIso}" min="2027-01-01" max="2027-12-31" aria-label="Chọn ngày xem Lời Chúa">
+          </label>
+        </div>
+      </div>
+
       <article class="loichua-hero-card">
         <header class="loichua-hero-top">
           <div class="loichua-hero-meta">
-            <span class="loichua-kicker">📖 Lời Chúa Hằng Ngày • ${formatIsoVi(doc.dateIso)}</span>
-            ${updatedLabel ? `<span class="loichua-kicker">Đồng bộ: ${esc(updatedLabel)}</span>` : ''}
+            <span class="loichua-kicker">📖 Lời Chúa ngày ${formatIsoVi(targetIso)}${is2027Date && calDay ? ` • ${esc(calDay.dow)}` : ''}</span>
+            <span class="loichua-kicker">${esc(cycleBadge)}</span>
           </div>
-          <h1>${esc(doc.shortTitle || doc.title)}</h1>
+          <h1>${esc(calHeaderTitle)}</h1>
           <div class="loichua-hero-actions">
             <button type="button" class="btn-hero-light" id="refreshLoiChuaBtn" ${state.loichuaRefreshing ? 'disabled' : ''}>
               ${state.loichuaRefreshing ? '⏳ Đang cập nhật...' : '↻ Cập nhật mới nhất'}
             </button>
             <button type="button" class="btn-hero-light" id="copyLoiChuaBtn">📋 Sao chép bài đọc</button>
             ${
-              state.byIso.has(doc.dateIso)
-                ? `<button type="button" class="btn-hero-light" id="jumpCalFromLcBtn">📅 Xem tờ lịch ${formatIsoVi(doc.dateIso)}</button>`
+              is2027Date
+                ? `<button type="button" class="btn-hero-light" id="jumpCalFromLcBtn">📅 Xem tờ lịch ${formatIsoVi(targetIso)}</button>`
                 : ''
             }
             <a class="btn-hero-light" href="https://ngxuanhai123.github.io/rosa/" target="_blank" rel="noopener noreferrer">📿 Lần Hạt Mân Côi ↗</a>
@@ -1205,7 +1305,7 @@ async function renderLoiChuaView() {
         </header>
 
         <div class="loichua-date-bar">
-          <div class="loichua-date-pills" role="group" aria-label="Chọn ngày Lời Chúa đã đồng bộ">
+          <div class="loichua-date-pills" role="group" aria-label="Chọn nhanh ngày Lời Chúa">
             ${datePillsHtml}
           </div>
         </div>
@@ -1218,7 +1318,7 @@ async function renderLoiChuaView() {
           ${renderScriptureSectionsHtml(doc, state.loichuaTab)}
 
           <footer class="loichua-attribution">
-            <span>Nguồn nội dung tự động đồng bộ từ <a href="${esc(doc.sourceUrl || 'https://loichuahomnay.vn/')}" target="_blank" rel="noopener noreferrer">loichuahomnay.vn</a></span>
+            <span>Nguồn nội dung từ <a href="${esc(doc.sourceUrl || 'https://loichuahomnay.vn/')}" target="_blank" rel="noopener noreferrer">loichuahomnay.vn</a></span>
             <span>Tự động cập nhật hằng ngày lúc 00:10 &amp; 06:15 (giờ VN)</span>
           </footer>
         </div>
@@ -1226,16 +1326,34 @@ async function renderLoiChuaView() {
     </div>
   `;
 
+  document.getElementById('lcPrevDayBtn')?.addEventListener('click', () => stepDay(-1));
+  document.getElementById('lcNextDayBtn')?.addEventListener('click', () => stepDay(1));
+  document.getElementById('lcTodayBtn')?.addEventListener('click', () => {
+    state.vnToday = getVietnamTodayParts();
+    const mapped = getMappedToday2027Iso();
+    state.loichuaIso = mapped;
+    selectDayByIso(mapped, { direction: 'auto' });
+  });
+  document.getElementById('lcDateInput')?.addEventListener('change', (e) => {
+    if (e.target.value && state.byIso.has(e.target.value)) {
+      selectDayByIso(e.target.value, { direction: 'auto' });
+    }
+  });
   document.getElementById('refreshLoiChuaBtn')?.addEventListener('click', refreshLoiChuaLive);
   document.getElementById('copyLoiChuaBtn')?.addEventListener('click', () => copyLoiChuaDoc(doc));
   document.getElementById('jumpCalFromLcBtn')?.addEventListener('click', () => {
-    selectDayByIso(doc.dateIso, { switchToDaily: true, direction: 'none' });
+    selectDayByIso(targetIso, { switchToDaily: true, direction: 'none' });
   });
 
   els.stage.querySelectorAll('[data-pick-lc]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.loichuaIso = btn.dataset.pickLc;
-      renderLoiChuaView();
+      const picked = btn.dataset.pickLc;
+      if (state.byIso.has(picked)) {
+        selectDayByIso(picked, { direction: 'auto' });
+      } else {
+        state.loichuaIso = picked;
+        renderLoiChuaView();
+      }
     });
   });
 
@@ -1848,10 +1966,10 @@ function wireGlobalEvents() {
       e.preventDefault();
       openSearchDialog();
     } else if (e.key === 'ArrowLeft') {
-      if (state.view === 'daily') stepDay(-1);
+      if (state.view === 'daily' || state.view === 'loichua') stepDay(-1);
       else if (state.view === 'monthly') selectMonth(state.selectedMonth - 1);
     } else if (e.key === 'ArrowRight') {
-      if (state.view === 'daily') stepDay(1);
+      if (state.view === 'daily' || state.view === 'loichua') stepDay(1);
       else if (state.view === 'monthly') selectMonth(state.selectedMonth + 1);
     }
   });
@@ -1912,6 +2030,9 @@ async function init() {
 
   buildSearchIndex();
   parseInitialLocation();
+  state.loichuaIso = state.selectedIso;
+  // Preload the active month's readings bundle immediately so day-1 inline Lời Chúa is instant
+  await loadLoiChuaMonthBundle(state.selectedIso.slice(0, 7));
   render();
 
   // Auto-update automatically when date rolls past midnight or tab returns to focus
