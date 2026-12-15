@@ -1136,6 +1136,63 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
   font-style: italic;
 }
 
+/* Daily Theme Scripture Verse inside Liturgical Card */
+.daily-theme-verse-slot:empty {
+  display: none;
+}
+
+.daily-theme-verse {
+  margin: 4px 0 0;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--theme-gold) 34%, var(--border-subtle));
+  border-left: 3.5px solid var(--theme-gold);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.info-card.is-red .daily-theme-verse {
+  border-left-color: var(--lit-red);
+  border-color: color-mix(in srgb, var(--lit-red) 28%, var(--border-subtle));
+}
+.info-card.is-kinh .daily-theme-verse {
+  border-left-color: var(--lit-kinh);
+  border-color: color-mix(in srgb, var(--lit-kinh) 28%, var(--border-subtle));
+}
+.info-card.is-blue .daily-theme-verse {
+  border-left-color: var(--lit-blue);
+  border-color: color-mix(in srgb, var(--lit-blue) 28%, var(--border-subtle));
+}
+
+.daily-theme-verse-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--theme-accent);
+}
+.info-card.is-red .daily-theme-verse-label { color: var(--lit-red); }
+.info-card.is-kinh .daily-theme-verse-label { color: var(--lit-kinh); }
+.info-card.is-blue .daily-theme-verse-label { color: var(--lit-blue); }
+
+.daily-theme-verse-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(0.95rem, 0.91rem + 0.24vw, 1.05rem);
+  line-height: 1.56;
+  color: var(--ink-primary);
+}
+
+.daily-theme-verse.is-loading {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
 /* Capuchin Feast List */
 .cap-list {
   margin: 0;

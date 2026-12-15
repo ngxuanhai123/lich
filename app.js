@@ -756,6 +756,7 @@ function renderDailyView() {
                     </div>`
                   : ''
               }
+              ${buildDailyThemeVerseSlotHtml(d.iso)}
             </section>
 
             ${capSectionHtml}
@@ -1062,6 +1063,41 @@ function buildGospelJumpButtonHtml(selectedIso) {
   return `<button type="button" class="btn-read-word" data-open-loichua="${selectedIso}" data-loichua-tab="all">📖 Đọc trọn bài ngày ${shortDate} →</button>`;
 }
 
+function getDailyThemeVerse(doc) {
+  if (!doc) return '';
+  const lead = (doc.leadQuote || '').trim();
+  if (lead) return lead;
+  const paras = doc.gospel?.paragraphs || [];
+  for (const raw of paras) {
+    const p = (raw || '').trim();
+    if (!p || /^(Bài trích|Tin [Mm]ừng|Phúc âm|Đó là lời Chúa)/i.test(p)) continue;
+    const cleaned = p.replace(/^\d+\s+/, '').trim();
+    if (cleaned.length >= 20) {
+      return cleaned.length > 220 ? `${cleaned.slice(0, 217).trimEnd()}…` : cleaned;
+    }
+  }
+  return '';
+}
+
+function buildDailyThemeVerseInnerHtml(cachedDoc) {
+  if (!cachedDoc) {
+    return `<div class="daily-theme-verse is-loading">Đang tải câu Lời Chúa chủ đề…</div>`;
+  }
+  const verse = getDailyThemeVerse(cachedDoc);
+  if (!verse) return '';
+  return `
+    <blockquote class="daily-theme-verse">
+      <span class="daily-theme-verse-label">✦ Câu Lời Chúa chủ đề</span>
+      <p class="daily-theme-verse-text">${esc(verse)}</p>
+    </blockquote>
+  `;
+}
+
+function buildDailyThemeVerseSlotHtml(selectedIso) {
+  const cachedDoc = state.loichuaCache.get(selectedIso) || null;
+  return `<div class="daily-theme-verse-slot" id="dailyThemeVerseSlot" data-lc-iso="${selectedIso}">${buildDailyThemeVerseInnerHtml(cachedDoc)}</div>`;
+}
+
 function renderScriptureParagraph(p) {
   let cls = 'scripture-p';
   if (/^(Đáp:|Đ\.)/i.test(p)) cls += ' is-response';
@@ -1180,10 +1216,14 @@ function bindLoiChuaInlineEvents(selectedIso) {
 
   attachClicks(els.stage);
 
-  // If this selected date's monthly bundle isn't loaded yet, load it asynchronously and hydrate ONLY this exact date's slot!
+  // If this selected date's monthly bundle isn't loaded yet, load it asynchronously and hydrate ONLY this exact date's slots!
   if (selectedIso && !state.loichuaCache.has(selectedIso)) {
     ensureLoiChuaDoc(selectedIso).then((doc) => {
       if (state.view !== 'daily' || state.selectedIso !== selectedIso) return;
+      const verseSlot = document.getElementById('dailyThemeVerseSlot');
+      if (verseSlot && verseSlot.dataset.lcIso === selectedIso) {
+        verseSlot.innerHTML = doc ? buildDailyThemeVerseInnerHtml(doc) : '';
+      }
       const slot = document.getElementById('inlineLoiChuaSlot');
       if (!slot || slot.dataset.lcIso !== selectedIso) return;
       if (doc) {
