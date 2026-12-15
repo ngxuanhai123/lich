@@ -362,11 +362,8 @@ async function main() {
     try {
       const b = JSON.parse(fs.readFileSync(path.join(OUT_DIR, f), 'utf8'));
       for (const doc of Object.values(b)) {
-        if (doc?.sourceUrl && (doc.gospel || doc.readings?.length)) {
-          // Ensure clean heading check before reusing
-          const badG = doc.gospel && doc.gospel.heading.length >= 95;
-          const badR = (doc.readings || []).some((r) => r.heading.length >= 95);
-          if (!badG && !badR) parsedByUrl.set(doc.sourceUrl, doc);
+        if (doc?.parserVersion === 3 && doc?.sourceUrl && (doc.gospel || doc.readings?.length)) {
+          parsedByUrl.set(doc.sourceUrl, doc);
         }
       }
     } catch {}
@@ -401,7 +398,7 @@ async function main() {
   const toFetch = Array.from(new Set(assignments.map((a) => a.source.url))).filter((u) => !parsedByUrl.has(u));
   console.log(`Need to fetch ${toFetch.length} newly matched articles...`);
 
-  await runPool(toFetch, 6, async (url) => {
+  await runPool(toFetch, 14, async (url) => {
     try {
       const html = await fetchText(url);
       const dm = url.match(/loi-chua-ngay-(\d{2})(\d{2})(\d{4})/);
@@ -422,6 +419,7 @@ async function main() {
     const monthKey = day.iso.slice(0, 7);
     if (!byMonth.has(monthKey)) byMonth.set(monthKey, {});
     byMonth.get(monthKey)[day.iso] = {
+      parserVersion: 3,
       dateIso: day.iso,
       title: day.feast
         ? `${day.feast}${day.gospel ? ` (${day.gospel})` : ''}`
