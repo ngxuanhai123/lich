@@ -2414,61 +2414,72 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
   color: var(--ink-muted);
 }
 
-/* Saint Detail Modal */
+/* Saint Detail Modal — Wide Full-Artwork Gallery Showcase */
+dialog.app-dialog.saint-dialog {
+  width: min(860px, calc(100vw - 24px));
+  max-height: min(92dvh, 880px);
+}
+
 .saint-dialog .dialog-panel {
-  max-width: 640px;
+  max-width: none;
+  max-height: min(92dvh, 880px);
 }
 
 .saint-modal-body {
-  padding: 20px clamp(18px, 3vw, 26px) 24px;
+  padding: 16px clamp(16px, 3vw, 26px) 22px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.saint-modal-hero {
+.saint-modal-stage {
+  width: 100%;
+  min-height: clamp(240px, 42dvh, 380px);
+  padding: clamp(10px, 2vw, 18px);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--theme-gold) 18%, var(--bg-surface-2)) 0%, color-mix(in srgb, var(--theme-accent) 12%, var(--bg-surface-2)) 100%);
+  border: 1.5px solid color-mix(in srgb, var(--theme-gold) 52%, var(--border-subtle));
   display: flex;
-  gap: 18px;
-  align-items: flex-start;
-}
-
-@media (max-width: 520px) {
-  .saint-modal-hero {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
 .saint-modal-portrait {
-  width: 170px;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  object-position: center 15%;
-  border-radius: 14px;
-  border: 2.5px solid var(--theme-gold);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
-  flex-shrink: 0;
-  background: var(--bg-surface-2);
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: min(56dvh, 480px);
+  object-fit: contain;
+  border-radius: 10px;
+  filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.24));
 }
 
-.saint-modal-info {
+.saint-modal-meta-bar {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
 }
 
 .saint-modal-badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 7px;
 }
 
-@media (max-width: 520px) {
-  .saint-modal-badges {
-    justify-content: center;
-  }
+.saint-modal-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 0.9rem;
 }
 
 .saint-modal-bio {
@@ -2485,8 +2496,17 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
 .saint-modal-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  justify-content: flex-end;
+}
+
+.saint-modal-nav,
+.saint-modal-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Contact Grid */

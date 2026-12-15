@@ -2035,6 +2035,10 @@ function openSaintDialog(id) {
   const dlg = document.getElementById('saintDialog');
   const body = document.getElementById('saintDialogBody');
   if (!s || !dlg || !body) return;
+  const idx = CAPUCHIN_SAINTS.findIndex((item) => item.id === s.id);
+  const prevSaint = CAPUCHIN_SAINTS[(idx - 1 + CAPUCHIN_SAINTS.length) % CAPUCHIN_SAINTS.length];
+  const nextSaint = CAPUCHIN_SAINTS[(idx + 1) % CAPUCHIN_SAINTS.length];
+
   body.innerHTML = `
     <div class="dialog-header">
       <div>
@@ -2046,26 +2050,37 @@ function openSaintDialog(id) {
       </button>
     </div>
     <div class="saint-modal-body">
-      <div class="saint-modal-hero">
-        ${buildSaintPortraitImg(s, 'saint-modal-portrait', { lazy: false })}
-        <div class="saint-modal-info">
-          <div class="saint-modal-badges">
-            <span class="rank-badge badge-cap">${esc(s.titleRank)}</span>
-            <span class="rank-badge ${s.liturgicalRank === 'Lễ trọng' ? 'badge-red' : s.liturgicalRank === 'Lễ kính' ? 'badge-kinh' : s.liturgicalRank === 'Lễ nhớ buộc' ? 'badge-blue' : ''}">${esc(s.liturgicalRank)}</span>
-            <span class="rank-badge">${esc(SAINT_BRANCH_LABEL[s.branch] || '')}</span>
-          </div>
-          <div class="saint-years" style="font-size:0.92rem">🕊️ ${esc(s.years)}</div>
-          <div class="saint-role" style="font-size:0.9rem">📅 Ngày lễ: ${esc(s.feastDate)}</div>
+      <div class="saint-modal-stage">
+        <img src="${s.image}" alt="Chân dung ${esc(s.name)}" class="saint-modal-portrait" decoding="async">
+      </div>
+      <div class="saint-modal-meta-bar">
+        <div class="saint-modal-badges">
+          <span class="rank-badge badge-cap">${esc(s.titleRank)}</span>
+          <span class="rank-badge ${s.liturgicalRank === 'Lễ trọng' ? 'badge-red' : s.liturgicalRank === 'Lễ kính' ? 'badge-kinh' : s.liturgicalRank === 'Lễ nhớ buộc' ? 'badge-blue' : ''}">${esc(s.liturgicalRank)}</span>
+          <span class="rank-badge">${esc(SAINT_BRANCH_LABEL[s.branch] || '')}</span>
+        </div>
+        <div class="saint-modal-dates">
+          <span class="saint-years" style="font-size:0.92rem">🕊️ ${esc(s.years)}</span>
+          <span class="saint-role" style="font-size:0.9rem">📅 Ngày lễ: ${esc(s.feastDate)}</span>
         </div>
       </div>
       <p class="saint-modal-bio">${esc(s.bio)}</p>
       <div class="saint-modal-actions">
-        <button type="button" class="btn-nav-day" data-saint-lc="${s.feastIso}">📖 Lời Chúa ngày ${esc(s.feastDate)}</button>
-        <button type="button" class="btn-nav-day btn-today" data-saint-goto="${s.feastIso}">📅 Mở tờ lịch ngày ${esc(s.feastDate)} →</button>
+        <div class="saint-modal-nav">
+          <button type="button" class="btn-nav-day" data-saint-step="${prevSaint.id}" title="${esc(prevSaint.name)}">← Vị trước</button>
+          <button type="button" class="btn-nav-day" data-saint-step="${nextSaint.id}" title="${esc(nextSaint.name)}">Vị sau →</button>
+        </div>
+        <div class="saint-modal-cta">
+          <button type="button" class="btn-nav-day" data-saint-lc="${s.feastIso}">📖 Lời Chúa ngày ${esc(s.feastDate)}</button>
+          <button type="button" class="btn-nav-day btn-today" data-saint-goto="${s.feastIso}">📅 Mở tờ lịch ngày ${esc(s.feastDate)} →</button>
+        </div>
       </div>
     </div>
   `;
   body.querySelector('[data-close-saint]')?.addEventListener('click', () => closeTopLayer(dlg));
+  body.querySelectorAll('[data-saint-step]').forEach((btn) => {
+    btn.addEventListener('click', () => openSaintDialog(btn.dataset.saintStep));
+  });
   body.querySelector('[data-saint-lc]')?.addEventListener('click', async (e) => {
     const iso = e.currentTarget.dataset.saintLc;
     await closeTopLayer(dlg);
@@ -2302,7 +2317,13 @@ function wireGlobalEvents() {
 
   // Keyboard navigation
   window.addEventListener('keydown', (e) => {
-    if (els.searchDialog.open || els.settingsDialog.open || document.getElementById('saintDialog')?.open) return;
+    const saintDlg = document.getElementById('saintDialog');
+    if (saintDlg?.open) {
+      if (e.key === 'ArrowLeft') saintDlg.querySelector('[data-saint-step]')?.click();
+      else if (e.key === 'ArrowRight') saintDlg.querySelectorAll('[data-saint-step]')[1]?.click();
+      return;
+    }
+    if (els.searchDialog.open || els.settingsDialog.open) return;
     if (e.target.matches('input, textarea, select')) return;
 
     if (e.key === '/') {
@@ -2376,12 +2397,16 @@ async function init() {
     } catch {}
   }
 
+  const initialSaint = new URLSearchParams(window.location.search).get('saint');
   buildSearchIndex();
   parseInitialLocation();
   state.loichuaIso = state.selectedIso;
   // Preload the active month's readings bundle immediately so day-1 inline Lời Chúa is instant
   await loadLoiChuaMonthBundle(state.selectedIso.slice(0, 7));
   render();
+  if (initialSaint && getSaintById(initialSaint)) {
+    openSaintDialog(initialSaint);
+  }
 
   // Auto-update automatically when date rolls past midnight or tab returns to focus
   setInterval(checkTodayRollover, 60_000);
