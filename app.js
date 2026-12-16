@@ -1851,6 +1851,9 @@ function getSaintLeadParagraph(bio) {
 }
 
 function buildSaintPortraitImg(s, cls, { lazy = true, width = 400, height = 500 } = {}) {
+  if (!s.image) {
+    return `<span class="saint-empty-avatar ${cls}" aria-hidden="true">✝</span>`;
+  }
   return `<img src="${s.image}" alt="Chân dung ${esc(s.name)}" class="${cls}" width="${width}" height="${height}" ${lazy ? 'loading="lazy"' : ''} decoding="async">`;
 }
 
@@ -1893,10 +1896,16 @@ function buildSaintDirCardHtml(s) {
         <button type="button" class="saint-jump-btn" data-open-saint="${s.id}">📖 Tiểu sử chi tiết ↗</button>
         <button type="button" class="saint-detail-link" data-jump-saint="${s.feastIso}" title="Xem ngày ${esc(s.feastDate)} trên Lịch 2027">📅 ${esc(s.feastDate)}</button>
       `;
+  const mediaInnerHtml = s.image
+    ? buildSaintPortraitImg(s, '', { width: 500, height: 400 })
+    : `<div class="saint-no-photo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" class="saint-tau-mark"><path d="M5 6h14M12 6v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Chưa có tư liệu ảnh</span>
+      </div>`;
   return `
-    <article class="saint-card saint-dir-card" data-saint-card="${s.id}">
-      <button type="button" class="saint-card-media" data-open-saint="${s.id}" aria-label="Xem tiểu sử ${esc(s.name)}">
-        ${buildSaintPortraitImg(s, '', { width: 500, height: 400 })}
+    <article class="saint-card saint-dir-card ${s.image ? '' : 'is-no-photo'}" data-saint-card="${s.id}">
+      <button type="button" class="saint-card-media ${s.image ? '' : 'is-empty'}" data-open-saint="${s.id}" aria-label="Xem tiểu sử ${esc(s.name)}">
+        ${mediaInnerHtml}
         <span class="saint-feast-pill">${esc(s.feastDate)}</span>
         <span class="saint-rank-pill ${getSaintRankCls(s.liturgicalRank)}">${esc(s.liturgicalRank)}</span>
         ${ribbonHtml}
@@ -2177,9 +2186,13 @@ function openSaintDialog(id) {
       </button>
     </div>
     <div class="saint-modal-body">
-      <div class="saint-modal-stage">
-        <img src="${s.image}" alt="Chân dung ${esc(s.name)}" class="saint-modal-portrait" decoding="async">
-      </div>
+      ${
+        s.image
+          ? `<div class="saint-modal-stage">
+              <img src="${s.image}" alt="Chân dung ${esc(s.name)}" class="saint-modal-portrait" decoding="async">
+            </div>`
+          : ''
+      }
       <div class="saint-modal-meta-bar">
         <div class="saint-modal-badges">
           <span class="rank-badge badge-cap">${esc(s.titleRank)}</span>

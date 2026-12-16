@@ -2315,6 +2315,46 @@ html:active-view-transition-type(backward)::view-transition-new(calendar-stage) 
   transform: scale(1.03);
 }
 
+.saint-card-media.is-empty {
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--theme-gold) 14%, var(--bg-surface)) 0%, color-mix(in srgb, var(--theme-accent) 9%, var(--bg-surface-2)) 100%);
+}
+
+.saint-no-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: color-mix(in srgb, var(--theme-accent) 55%, var(--ink-muted));
+  padding-top: 8px;
+}
+
+.saint-tau-mark {
+  width: 30px;
+  height: 30px;
+  opacity: 0.65;
+}
+
+.saint-no-photo span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0.8;
+}
+
+.saint-empty-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent);
+  font-size: 1.2rem;
+}
+
 .saint-feast-pill {
   position: absolute;
   top: 9px;
