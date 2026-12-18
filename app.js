@@ -801,8 +801,6 @@ function renderDailyView() {
           ${weekStripHtml}
         </div>
       </section>
-
-      ${buildInlineLoiChuaSectionHtml(d.iso)}
     </div>
   `;
 
@@ -1089,13 +1087,12 @@ function getDailyThemeVerse(doc) {
 
 function buildDailyThemeVerseInnerHtml(cachedDoc) {
   if (!cachedDoc) {
-    return `<div class="daily-theme-verse is-loading">Đang tải câu Lời Chúa chủ đề…</div>`;
+    return `<div class="daily-theme-verse is-loading">Đang tải Lời Chúa…</div>`;
   }
   const verse = getDailyThemeVerse(cachedDoc);
   if (!verse) return '';
   return `
     <blockquote class="daily-theme-verse">
-      <span class="daily-theme-verse-label">✦ Câu Lời Chúa chủ đề</span>
       <p class="daily-theme-verse-text">${esc(verse)}</p>
     </blockquote>
   `;
@@ -1156,97 +1153,22 @@ function renderScriptureSectionsHtml(doc, tab = 'all') {
   return blocks.join('');
 }
 
-function buildInlineLoiChuaCardInnerHtml(selectedIso, cachedDoc) {
-  const calDay = state.byIso.get(selectedIso);
-  if (!cachedDoc) {
-    return `
-      <div class="loichua-inline-head">
-        <div>
-          <span class="loichua-source-badge">📖 Lời Chúa ngày ${formatIsoVi(selectedIso)} • loichuahomnay.vn</span>
-          <h2 class="loichua-inline-title">Đang tải Bài Đọc, Tin Mừng &amp; Suy Niệm ngày ${formatIsoVi(selectedIso)}...</h2>
-        </div>
-      </div>
-    `;
-  }
-
-  const fallbackTitle = cachedDoc.shortTitle || cachedDoc.title || `Lời Chúa ngày ${formatIsoVi(selectedIso)}`;
-  const title = calDay?.feast
-    ? `${calDay.feast}${calDay.gospel ? ` (${calDay.gospel})` : ''}`
-    : `${fallbackTitle}${calDay?.gospel && !fallbackTitle.includes(calDay.gospel) ? ` (${calDay.gospel})` : ''}`;
-  const quote = cachedDoc.leadQuote || '';
-  const readingCount = cachedDoc.readings?.length || 0;
-  const reflCount = cachedDoc.reflections?.length || 0;
-  const badgeText = cachedDoc.isExactYear
-    ? `Lời Chúa ngày ${formatIsoVi(selectedIso)} • Đồng bộ trực tiếp từ loichuahomnay.vn`
-    : `Lời Chúa ngày ${formatIsoVi(selectedIso)} • Đúng bài đọc Phụng vụ (loichuahomnay.vn)`;
-
-  return `
-    <div class="loichua-inline-head">
-      <div>
-        <span class="loichua-source-badge">📖 ${esc(badgeText)}</span>
-        <h2 class="loichua-inline-title">${esc(title)}</h2>
-      </div>
-      <div class="sheet-btn-row">
-        <button type="button" class="btn-nav-day btn-today" data-open-loichua="${selectedIso}" data-loichua-tab="all">
-          Đọc trọn bài &amp; Suy niệm →
-        </button>
-      </div>
-    </div>
-    ${quote ? `<blockquote class="loichua-lead-quote">${esc(quote)}</blockquote>` : ''}
-    <div class="filter-chips">
-      <button type="button" class="chip" data-open-loichua="${selectedIso}" data-loichua-tab="readings">Bài Đọc &amp; Đáp Ca${readingCount ? ` (${readingCount})` : ''}</button>
-      <button type="button" class="chip" data-open-loichua="${selectedIso}" data-loichua-tab="gospel">📖 Tin Mừng</button>
-      ${reflCount ? `<button type="button" class="chip" data-open-loichua="${selectedIso}" data-loichua-tab="reflections">✨ Suy Niệm (${reflCount} bài)</button>` : ''}
-      <a class="chip" href="${esc(cachedDoc.sourceUrl || 'https://loichuahomnay.vn/')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Nguồn loichuahomnay.vn ↗</a>
-    </div>
-  `;
-}
-
-function buildInlineLoiChuaSectionHtml(selectedIso) {
-  const cachedDoc = state.loichuaCache.get(selectedIso) || null;
-  return `
-    <section class="loichua-inline-card" id="inlineLoiChuaSlot" data-lc-iso="${selectedIso}" aria-label="Lời Chúa ngày ${formatIsoVi(selectedIso)} từ loichuahomnay.vn">
-      ${buildInlineLoiChuaCardInnerHtml(selectedIso, cachedDoc)}
-    </section>
-  `;
-}
-
 function bindLoiChuaInlineEvents(selectedIso) {
-  const attachClicks = (container) => {
-    container.querySelectorAll('[data-open-loichua]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.loichuaIso = btn.dataset.openLoichua;
-        state.loichuaTab = btn.dataset.loichuaTab || 'all';
-        switchView('loichua');
-      });
+  els.stage.querySelectorAll('[data-open-loichua]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.loichuaIso = btn.dataset.openLoichua;
+      state.loichuaTab = btn.dataset.loichuaTab || 'all';
+      switchView('loichua');
     });
-  };
+  });
 
-  attachClicks(els.stage);
-
-  // If this selected date's monthly bundle isn't loaded yet, load it asynchronously and hydrate ONLY this exact date's slots!
+  // If this selected date's monthly bundle isn't loaded yet, load it asynchronously and hydrate ONLY this exact date's verse slot!
   if (selectedIso && !state.loichuaCache.has(selectedIso)) {
     ensureLoiChuaDoc(selectedIso).then((doc) => {
       if (state.view !== 'daily' || state.selectedIso !== selectedIso) return;
       const verseSlot = document.getElementById('dailyThemeVerseSlot');
       if (verseSlot && verseSlot.dataset.lcIso === selectedIso) {
         verseSlot.innerHTML = doc ? buildDailyThemeVerseInnerHtml(doc) : '';
-      }
-      const slot = document.getElementById('inlineLoiChuaSlot');
-      if (!slot || slot.dataset.lcIso !== selectedIso) return;
-      if (doc) {
-        slot.innerHTML = buildInlineLoiChuaCardInnerHtml(selectedIso, doc);
-        attachClicks(slot);
-      } else {
-        slot.innerHTML = `
-          <div class="loichua-inline-head">
-            <div>
-              <span class="loichua-source-badge">📖 Lời Chúa ngày ${formatIsoVi(selectedIso)}</span>
-              <p class="muted" style="margin-top:6px">Chưa tải được bài đọc chi tiết cho ngày này. Bạn có thể mở trực tiếp trang nguồn bên dưới.</p>
-            </div>
-            <a class="btn-nav-day btn-today" href="https://loichuahomnay.vn/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Mở loichuahomnay.vn ↗</a>
-          </div>
-        `;
       }
     });
   }
